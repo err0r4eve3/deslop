@@ -4,6 +4,7 @@
   python3 -I scan-english.py --selftest
   python3 -I scan-english.py --density file1.txt file2.txt ...   # 每千词命中数
   python3 -I scan-english.py --show N file.txt                   # 每条规则打印前 N 个命中供抽样
+  python3 -I scan-english.py --blog file.md ...                  # 英文博客：E14 对冲下限、E15 第一人称下限、E16 泛泛段（粘贴测试）
 
 规则与 references/english.md 的规则（E1–E13；脚本内键名沿用蒸馏时的编号）对应。所有正则只定位字面形态，不判断语义。
 改规则前先 --show 20 抽样看命中，再看频率。
@@ -73,6 +74,60 @@ NEG = {
 }
 
 
+# --blog：Addy Osmani《Good writing, with or without an agent》（2026-12-08）里能量化的三条，只用于英文博客和个人长文，论文不用。
+# 校准（2026-12-11，MISC/deslop-goodwriting-20261211）：人写英文博客 87 篇；模型组 Claude 9 篇、Codex 10 篇，样本小。
+# 对冲词在人写稿里扎堆出现，600 词窗口里 27% 一处都没有，所以 E14、E15 只在 ≥1000 词、计数为 0 时报。
+# 越线数按本脚本整篇跑（人写 87 篇／Codex 10 篇／Claude 9 篇，其中 ≥1000 词的 79／10／3 篇）；括号里是人写 1200 词块的误报。
+#   E14 零对冲词：4/87（12%），Codex 4/10，Claude 1/9。原文：删光 probably 和 I think，读起来像没人写的。
+#   E15 零第一人称：4/87（6%），Codex 5/10，Claude 1/9。
+#   E16 泛泛段 >33%（≥6 个 40 词以上的段；段里没有数字、引号、句中专名、第一人称、问句或亲历时间词）：6/87（14%），Codex 7/10，Claude 2/9。
+BLOG_HEDGE = re.compile(r"\b(?:probably|maybe|perhaps|might|I think|I suspect|I guess|likely|seems?|not sure)\b", I)
+BLOG_I = re.compile(r"\bI\b|\bmy\b|\bme\b")
+BLOG_ANCHOR = re.compile(
+    r"\d|[“\"]|(?<=[a-z,;] )[A-Z][a-z]+|\b(?:I|my|me|we|our)\b|\?|!|\b(?:last|that) (?:year|week|month|day|time)\b|\byesterday\b"
+    r"|\b(?:she|he) (?:\w+ed|was|had|said)\b")
+BLOG_TH = {"E14 hedges": (1, None), "E15 first person": (1, None), "E16 generic paragraphs %": (None, 33.3)}
+BLOG_MIN_WORDS = 1000   # E14、E15 的最短篇幅
+BLOG_MIN_PARAS = 6      # E16 的最少合格段数
+
+
+def blog_paras(t):
+    out = []
+    for i, l in enumerate(t.split("\n"), 1):
+        s = l.strip()
+        if s and not s.startswith(("#", "|", "```", ">", "-", "*", "!")) and not re.match(r"\d+[.)]\s", s) and len(s.split()) >= 40:
+            out.append((i, s))
+    return out
+
+
+def blog_metrics(t):
+    ps = blog_paras(t)
+    gen = [(i, p) for i, p in ps if not BLOG_ANCHOR.search(p)]
+    m = {"E14 hedges": len(BLOG_HEDGE.findall(t)), "E15 first person": len(BLOG_I.findall(t)),
+         "E16 generic paragraphs %": 100 * len(gen) / len(ps) if len(ps) >= BLOG_MIN_PARAS else 0.0}
+    return m, gen
+
+
+def blog(f):
+    t = open(f, errors="ignore").read()
+    m, gen = blog_metrics(t)
+    short = words(t) < BLOG_MIN_WORDS
+    print(f"{f}: {words(t)} words" + ("  (under 1000 words: E14/E15 not applied)" if short else ""))
+    flags = 0
+    for k, v in m.items():
+        lo, hi = BLOG_TH[k]
+        bad = (lo is not None and v < lo and not short) or (hi is not None and v > hi)
+        flags += bad
+        note = {"E14 hedges": "no hedge anywhere: where you are really unsure, say so (probably, I think); leave confident claims alone",
+                "E15 first person": "no I/my/me: say what you did, measured or decided", "E16 generic paragraphs %": "above human blog P90 33%"}[k]
+        print(f"  {k}: {v:.0f}" + (f"  <- {note}" if bad else ""))
+    if m["E16 generic paragraphs %"] > BLOG_TH["E16 generic paragraphs %"][1]:
+        print("  Paste test: could each paragraph below go unchanged into someone else's post on the topic? If yes, add what only the author has (numbers, events, sources, judgments) taken from the conversation, the source material or the user, never invented; if none exists, ask the user or cut the paragraph in your own draft:")
+        for i, p in gen[:8]:
+            print(f"    L{i} {p[:90]}")
+    return 1 if flags else 0
+
+
 def selftest():
     bad = 0
     for k, xs in POS.items():
@@ -85,6 +140,12 @@ def selftest():
             if RULES[k].search(s):
                 print("FAIL neg", k, s)
                 bad += 1
+    gen = "\n\n".join(["Good documentation helps teams understand the intent behind a system and reduces the cost of communication across groups. It should be maintained continuously, owned by someone specific, and reviewed whenever the architecture changes in a meaningful way, so that readers can trust what they find there and act on it."] * 6)
+    own = "\n\n".join(["Last year I rewrote our deploy guide after a new hire spent two days on a single release that should have taken an hour. I think the main gain was not speed but fewer repeated questions, and the second hire probably shipped on day one."] * 6)
+    mg, mo = blog_metrics(gen)[0], blog_metrics(own)[0]
+    if not (mg["E16 generic paragraphs %"] == 100 and mo["E16 generic paragraphs %"] == 0 and mg["E14 hedges"] == 0 and mo["E14 hedges"] > 0 and mo["E15 first person"] > 0):
+        print("FAIL blog metrics", mg, mo)
+        bad += 1
     print("selftest", "OK" if not bad else f"{bad} failures")
     return bad
 
@@ -130,6 +191,8 @@ def _cli():
         sys.exit(selftest())
     if a[:1] == ["--density"]:
         density(a[1:])
+    elif a[:1] == ["--blog"]:
+        return max([blog(f) for f in a[1:]] or [2])
     elif a[:1] == ["--show"]:
         show(int(a[1]), a[2])
     else:
@@ -143,7 +206,7 @@ def _guard(fn):
     except (IndexError, FileNotFoundError, IsADirectoryError, PermissionError) as e:
         name = getattr(e, "filename", None)
         print(("找不到或读不了文件：" + str(name)) if name else "缺少参数", file=sys.stderr)
-        print("用法：python3 scan-english.py --density <文件…> | --show <规则号> <文件>", file=sys.stderr)
+        print("用法：python3 scan-english.py --density <文件…> | --show <条数> <文件> | --blog <文件…>", file=sys.stderr)
         return 2
 
 

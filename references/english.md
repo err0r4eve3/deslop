@@ -13,6 +13,7 @@ Locate hits with the script, then read each hit before you change it. The script
 ```bash
 python3 ~/.claude/skills/deslop/scripts/scan-english.py --density paper.txt
 python3 ~/.claude/skills/deslop/scripts/scan-english.py --show 20 paper.txt
+python3 ~/.claude/skills/deslop/scripts/scan-english.py --blog post.md      # E14–E16, blog posts only
 ```
 
 ## What the evidence is
@@ -187,6 +188,16 @@ Measured on reviews: AI-modified reviews cite fewer specific sections and papers
 Trigger: a review or rebuttal paragraph says "lacks novelty", "is unclear" or "is well written" and names no section, table, figure, equation or reference.
 
 Fix: move a specific that the text already contains to the front. When the text has none, change nothing and tell the author which paragraph lacks one.
+
+### E14–E16. Blog checks from "Good writing, with or without an agent"
+
+Measured on this skill's corpora on 2026-12-11; the rules come from Addy Osmani's post on X (2026-12-08). They apply to English blog posts and personal essays only, never to papers, abstracts, reviews or rebuttals. Run `scan-english.py --blog <file>`.
+
+- **E14. No hedge anywhere.** Trigger: 1000 words or more and not one of probably, maybe, perhaps, might, I think, I suspect, likely, seems. Osmani: removing every "probably" and "I think" makes the text read as though no one wrote it. Fix in your own draft: where you are really unsure, say so; leave confident claims alone. Never add a hedge to a claim the author stated as fact, and never add one to pass the check. Whole posts: human 4 of 87, Codex 4 of 10, Claude 1 of 9 (only 3 of the 9 Claude posts reach 1000 words). In 1200-word human windows the rate is 12%.
+- **E15. No first person.** Trigger: 1000 words or more and no I, my or me. Fix in your own draft: say what the author did, measured or decided, taken from the conversation or the source material. Whole posts: human 4 of 87, Codex 5 of 10, Claude 1 of 9.
+- **E16. Generic paragraphs (the paste test).** Trigger: six or more paragraphs of 40 words or more, and over a third of them have no number, quotation, mid-sentence proper noun, first person, question or time anchor ("last year"). The script lists them. Fix in your own draft: add what only the author has, taken from the conversation, the source material or the user. Never invent a number, an event or a source to pass the check; when none exists, ask the user or cut the paragraph. Whole posts: human 6 of 87, Codex 7 of 10, Claude 2 of 9.
+
+Hedges in short windows cluster: 27% of 600-word human windows have none, so the floors start at 1000 words. When you clean someone else's text, E14–E16 are report-only.
 
 Rules E7, E8, E10 and E12 delete phrases. They are allowed to, because the phrases carry no claim, fact or hedge. After such a deletion every claim of the original is still present.
 

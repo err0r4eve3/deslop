@@ -27,12 +27,17 @@ description: 用户自有的去 slop 技能（“去 slop”“去 AI 味”“�
 | 小说、叙事散文，或写说理文、案例段 | [references/literary.md](references/literary.md) | — |
 | 要查某个阈值的出处和多模型实测 | [references/data.md](references/data.md) | — |
 
-替用户写个人社交长文（X Article、分享文、公众号个人号）时，除 genres.md“个人社交长文”一节外，按下面五条写（来自用户两次精改的 diff）：
+替用户写个人社交长文（X Article、分享文、公众号个人号）时，除 genres.md“个人社交长文”一节外，按下面各条写（来自用户的精改 diff 和纠正）：
 - 细节只留读者能用的：函数名最多留一处作例子；文件:行号、提交号、tag、路径、测试计数、健康检查、仓库或实验组代号全部删掉，验证过程写成一句它带来的结果：“测试全部通过、导出逐字节一致、服务正常”这种验证清单写成“改完对外行为没变”。
 - 删工作状态声明：未提交、待验证、尚待、留在原地、“规模小所以只看原始计数”“有引导性”。下一步最多一句，写成要做的事；“还没解决的”不单列一节。
 - 开头的结论句只用读者已经懂的词，正文才定义的术语放到定义之后。
 - 直接引用原话，删引语前的评价词（“很干脆的判断”）和论证框架词（“两条旁证”）。
 - 动机写真实原因（“为了不让 llm 幻觉影响判定”），开头写自己是怎么碰到这件事的，附来源链接。
+- 不用揭晓式转折（“原来真正管用的，是……”）和“只要……就够了”式收束，标题不用“把 X 写成 Y”式隐喻压缩句。直接写做了什么、结果是什么，标题写这篇讲的事。用户 11-30 两次退回：“这句话味太重了”“推特上的 ai 文都有这种味道”。
+
+自己写博客、分享文、说理文时，再按下面两条写（来自 Addy Osmani《Good writing, with or without an agent》，X，2026-12-08）：
+- 粘贴测试：每段问一句“这段能原样粘进别人写同一主题的文章吗”。能，就补上只有作者有的东西（测过的数字、做过的事、出处、作者的判断），只取自对话、素材或用户，模型不编；都找不到就把段落列给用户问，或删段（只限自己写的稿）。`check --genre blog` 的“泛泛段%”和 `scan-english.py --blog` 的 E16 会列出候选段（规则 20）。
+- 真不确定的判断留着“可能”“我觉得”，有把握的直说。全文一处限定都没有，读起来像没人写的。中文语料里这项分不开人写和模型稿，所以没有 lint（data.md）。只为真实的不确定写，不为过线补；规则 12 删的是范围声明和免责，具体判断上的限定词按硬性边界 2 保留。
 
 同目录有描述目标风格的文档（写作风格指南、`语言DNA.md`）时先读它。风格文档与本技能冲突时，以风格文档为准。
 
@@ -72,7 +77,9 @@ description: 用户自有的去 slop 技能（“去 slop”“去 AI 味”“�
 | 17 | 标签冒号句 | “X：整句”把标签写进句子；全文超过 1.2/千字才改 |
 | 18 | 术语直译与比喻词 | 博客里智能体、子代理写回 agent、subagent；兜底、关口、杠杆换成实际指的事；学术稿用规范译名 |
 | 19 | 正文序数枚举 | 博客正文“第一，……第二，”两处以上，写进句子或改成列表 |
+| 20 | 泛泛段 | 博客里没有数字、出处、亲历和口吻的段超过 25.6%，补作者独有的内容或删段 |
 | E1–E13 | 英文 | 强信号词、弱信号词聚集、negative parallelism、句尾分词、套话、破折号密度 |
+| E14–E16 | 英文博客 | ≥1000 词零对冲词、零第一人称；泛泛段超过 33%（`scan-english.py --blog`） |
 
 规则 12–16 和 18 是作者偏好规则，对这位用户的稿件默认启用。给别人改稿时先问是否启用。
 
@@ -120,10 +127,10 @@ python3 $D check <文件> --genre blog                               # 复查
    python3 ~/.claude/skills/deslop/scripts/scan.py <文件>              # 中文全部规则
    python3 ~/.claude/skills/deslop/scripts/scan.py --only D <文件>     # 只看防御性
    python3 ~/.claude/skills/deslop/scripts/scan-english.py --density <文件>
+   python3 ~/.claude/skills/deslop/scripts/scan-english.py --blog <文件>   # 英文博客：E14–E16
    python3 ~/.claude/skills/deslop/scripts/ste.py <文件>               # 受控写法达标率（自己写的稿）
    python3 ~/.claude/skills/deslop/scripts/logic.py <文件> --genre blog  # 逻辑：衔接、关系、论证、主线
    python3 ~/.claude/skills/deslop/scripts/explain.py <文件>             # 深入浅出：讲解类文字的实词密度、抽象名词、解释手段
-   python3 ~/.claude/skills/deslop/scripts/clause.py <文件>              # 换主语裸接：句首、逗号后换了新主语却没有关联词
    ```
 
 2. 锁定原文框架，逐项按规则检查。规则清单以外的判断标准一律不加。
@@ -157,6 +164,7 @@ python3 $D check <文件> --genre blog                               # 复查
 - 整篇重写：跑 `fidelity.py <原稿> <改写稿>`，丢失的术语和数字逐项核对；并列项之间仍是顿号；清单没有为了躲计数被删项。
 - 讲解类文字：`explain.py` 的套路句和免责句清单为空；脚本数值只用来找问题，重要的稿子交给一个无上下文的读者复述。
 - 自己写的报告、论文、技术方案、文档：`ste.py` 达标率 ≥80%（博客和短文 `--max-len 40 --target 70`）。
+- 自己写的博客、分享文：`check --genre blog` 列出的泛泛段逐段过粘贴测试，补内容或删段；编数字、经历、出处或补语气词、问号、“我”来过线，都算没改。英文博客跑 `scan-english.py --blog`，E14–E16 没有越线。清理别人的稿子时这几项只报告。
 - 自己写的博客、分享文：`deslop.py check` 的标签冒号密度在 1.2/千字以内；每段整段连读一遍，句与句接得上（sentence-structure.md 第 7 条的段内并排句）。
 - 自己写的博客、分享文：句子和上一句是让步、转折、因果，或换了场景、时间时，新起一句，把关系词或介词短语放在这句开头（即使、但、不过、所以、在……中、……时）。用逗号把两句并成一句再接“所以”算没写出来。句首“所以”“因此”合计最多 2 次/千字（人写博客 P90），“因此”另受“句首然而等”上限约束，多出的因果写出具体原因。顺接和并列靠语序。只为真实存在的关系写。`deslop.py check --genre blog` 报句首关系词低于 5.7/千字（人写博客 P10）或句首因此所以高于 2 时，逐段查。依据在 sentence-structure.md 第 4 条。
 - 自己写的博客、分享文：后一句或逗号后的分句换了新主语时，主语前后写一个关联词，说明它和前面的关系：对比写“而”“则”，相反写“但”“却”，结果写“所以”“于是”“就”，同类写“也”。补充、解释、举例保持原样，在补充说明前加“而”算错。“也就是说／相比之下／可见／这样一来／原因在于”这类长连接语最多 1.6 次/千字。`deslop.py check --genre blog` 报句首裸换主语高于 0.20 或逗号后高于 0.09（人写 P90）时，跑 `card`，把 C1、C2 卡交给 Sonnet 级模型逐句判断，再 `apply --genre blog`。依据在 sentence-structure.md 第 4 条和 data.md“换主语裸接”。
@@ -173,9 +181,9 @@ python3 $D check <文件> --genre blog                               # 复查
 ## 维护
 
 - 新的纠正先记进对应文件的纠正记录，出现两次再升为规则。
-- 改 SKILL.md 后跑 rsi 用例当评测：`comma-subject-switch`、`sentence-openers-relation`、`no-label-colon-prose`、`term-transliteration`、`no-slop-announcement`、`keep-author-voice-social`、`social-post-drop-details`。后两项在线上配置也会抖动，各复跑一次再下结论。
-- `check` 的密度项越过 P90／P10 后还要过负二项长度检验，结论行附同长度人写博客的偏离项数参照。语料或指标变了，重跑作者本地的统计脚本，更新 `NB2` 和 `DEV_REF`（data.md“阈值的统计口径”）。
+- 改 SKILL.md 后跑 rsi 用例当评测：`keep-real-hedges`、`comma-subject-switch`、`sentence-openers-relation`、`no-label-colon-prose`、`term-transliteration`、`no-slop-announcement`、`keep-author-voice-social`、`social-post-drop-details`。后两项在线上配置也会抖动，各复跑一次再下结论。
+- `check` 的密度项越过 P90／P10 后还要过负二项长度检验，结论行附同长度人写博客的偏离项数参照。语料或指标变了，重跑 `MISC/deslop-stats-20261128/measure3.py` 更新 `NB2`，再跑 `measure4.py` 更新 `DEV_REF`（data.md“阈值的统计口径”）。
 - 规则写完，用规则检查自己的例句，再对 `scripts/` 下每个脚本跑 `--selftest`；改阈值前重跑 `skill-distill-2026-11-13/scripts/logic/calibrate.py`。
 - 同一类问题被纠正两次以上，先查是哪份模板或哪条技能规则在生产它。
 - 英文词表日期 2026-11-13，每六个月用新样本复查。
-- 来源：规则 1–11 的测量结论蒸馏自 lieflat-less-ai-tone（MIT）；规则 12–16、英文规则、体裁表、句式标准和两个脚本是自有内容。
+- 来源：规则 1–11 的测量结论蒸馏自 lieflat-less-ai-tone（MIT）；规则 12–16、英文规则、体裁表、句式标准和两个脚本是自有内容；历史纠正在 Obsidian `工作流心得/附件/2026-11-13-技能蒸馏/history.md`。

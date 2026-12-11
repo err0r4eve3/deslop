@@ -173,6 +173,28 @@ def hits_of(sent, off=(), in_list=False):
     return out
 
 
+# R20 泛泛段（Addy Osmani 的粘贴测试：这段能原样粘进别人写同一主题的文章吗）。≥50 字的正文段里找不到任何锚点就算泛泛：
+# 数字、拉丁词、引号书名号、第一人称、亲历时间词、口吻词。至少 4 个合格段才计算。
+# 校准（2026-12-11，MISC/deslop-goodwriting-20261211）：人写博客整篇 P90 25.6%；越线率 800 字块 人写博客 11%、名家短文 6%、Codex 34%，
+# 1500 字块 10%、11%、40%（chunkcheck.py，走本函数）。Claude 技术分享稿 0/12 越线：稿里数字和英文词多，这项抓不到它，只抓通用说明文。
+GENERIC_ANCHOR = re.compile(
+    r"\d|[A-Za-z]{2,}|[“「《]|我们?(?:[^，。]{0,6})(?:试|做|用|看|发现|遇到|花|写|测|问|去|改|跑|读|记得|当时)|去年|今年|上周|上个月|当时|那天|那次|有一次|后来|昨天|小时候|那年"
+    r"|我|咱|对吧|是吧|(?<![吗])吗(?!啡)|呢(?![子绒])|吧[，。！？]|啊|呀|嘛|？|！")
+GENERIC_MIN_PARAS = 4
+
+
+def generic_paras(text):
+    """返回 (泛泛段比例%, [(行号, 段落)], 合格段数)。合格段少于 GENERIC_MIN_PARAS 时比例记 0。"""
+    long, bad = 0, []
+    for i, l in enumerate(text.split("\n"), 1):
+        if not is_prose(l) or LISTLINE.match(l) or l.lstrip().startswith((">", "|")) or len(HAN.findall(l)) < 50:
+            continue
+        long += 1
+        if not GENERIC_ANCHOR.search(l):
+            bad.append((i, l.strip()))
+    return (100 * len(bad) / long if long >= GENERIC_MIN_PARAS else 0.0), bad, long
+
+
 def density(text):
     n = max(len(HAN.findall(text)), 1)
     k = n / 1000
@@ -192,6 +214,7 @@ def density(text):
         **clause.measure(text)[0],
         "标签冒号": sum(scan.label_colon(s) for ln, _, _, s in iter_sentences(text) if not LISTLINE.match(lines[ln - 1])) / k,
         "加粗": c(r"\*\*[^*\n]+\*\*"), "小标题/千字": len(re.findall(r"(?m)^#{1,6}\s", text)) / k,
+        "泛泛段%": generic_paras(text)[0],
     }
 
 
@@ -203,7 +226,9 @@ BASE = {
 }
 # 只对某个体裁生效的阈值。句首关系词：人写博客 100 篇 P10 5.7/千字；名家短文 P10 只有 1.5，所以只管博客和分享文。
 # 句首／逗号后裸换主语（比例）：经典白话说理散文、名家短文、人写博客按块 P90；重连接语：同一批语料合并 P95（见 data.md“换主语裸接”）。
+# 模糊限制语没有下限：2026-12-11 实测按负二项校正后，人写博客 1500 字块 14% 越线、名家短文 25%，模型稿 0–30%，区分不出（见 data.md）。
 GENRE_BASE = {"blog": {"句首关系词": (5.7, None), "句首因此所以": (None, 2.0),  # 后者：人写博客 P90 1.97
+                       "泛泛段%": (None, 25.6),
                        "句首裸换主语": (None, clause.TH_SENT), "逗号后裸换主语": (None, clause.TH_COMMA), "重连接语": (None, clause.TH_HEAVY)}}
 
 
@@ -288,7 +313,7 @@ def deviations(text, genre):
 
 # 人写博客按长度切块，跑完整 cmd_check 口径（--genre blog）得到的偏离项数分布：(中位, P90)。见 data.md。
 # 约 20 项各按 P10/P90 报，人写稿凭机会也会偏离两项左右，所以结论行附上这个参照。
-DEV_REF = {800: (2, 4), 1500: (2, 4), 3000: (2, 5)}
+DEV_REF = {800: (2, 4), 1500: (2, 5), 3000: (2, 5)}   # 2026-12-11 加 R20 泛泛段后重测
 
 
 def dev_ref(n):
@@ -326,6 +351,10 @@ def cmd_check(text, genre):
     if genre == "blog":
         for ln, s in ordinal_prose(text)[:8] if len(ordinal_prose(text)) >= 2 else []:
             print(f"    L{ln} {s}  → 把枚举写进句子，或改成列表")
+    if genre == "blog" and d["泛泛段%"] > GENRE_BASE["blog"]["泛泛段%"][1]:
+        print("    粘贴测试（R20）：下面的段落能原样粘进别人写同一主题的文章吗？能就补上作者独有的内容（测过的数字、做过的事、出处、判断），只取自对话、素材或用户，模型不编；找不到就列给用户问，或在自己写的稿里删段。清理别人的稿子时只报告：")
+        for ln, para in generic_paras(text)[1][:8]:
+            print(f"      L{ln} {para[:60]}")
     if genre == "blog" and len(HAN.findall(text)) >= 800 and (d["句首裸换主语"] > clause.TH_SENT or d["逗号后裸换主语"] > clause.TH_COMMA):
         hits = clause.measure(text)[1]
         print(f"    换主语裸接候选 {len(hits)} 句（逐句查和上一句、上一分句的关系；`card` 会出任务卡）：")
@@ -560,6 +589,10 @@ def selftest():
     o = "原因有三个。第一，规则太多。第二，规则冲突。第三，无法验收。"
     if len(ordinal_prose(o)) != 3 or ordinal_prose("首先，规则太多。其次，规则冲突。"):
         print("R19 正文序数枚举计数不符", ordinal_prose(o)); bad += 1
+    generic = "\n\n".join(["良好的文档能够帮助团队成员理解系统的设计意图，减少沟通成本，并让新成员更快上手。维护文档需要持续投入，也需要明确负责人，否则内容很快就会过时。"] * 5)
+    anchored = "\n\n".join(["上周我把部署文档重写了一遍，新人第一次上线从两天缩短到半天，团队里问同一个问题的次数也少了很多，这件事让我改变了对文档的看法。"] * 5)
+    if generic_paras(generic)[0] != 100 or generic_paras(anchored)[0] != 0 or generic_paras(generic.split("\n\n")[0])[0] != 0:
+        print("R20 泛泛段判定不符", generic_paras(generic)[0], generic_paras(anchored)[0]); bad += 1
     if clause.selftest():
         bad += 1
     if cmd_check.__call__ is None:
