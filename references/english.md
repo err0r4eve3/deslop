@@ -13,7 +13,7 @@ Locate hits with the script, then read each hit before you change it. The script
 ```bash
 python3 ~/.claude/skills/deslop/scripts/scan-english.py --density paper.txt
 python3 ~/.claude/skills/deslop/scripts/scan-english.py --show 20 paper.txt
-python3 ~/.claude/skills/deslop/scripts/scan-english.py --blog post.md      # E14–E16, blog posts only
+python3 ~/.claude/skills/deslop/scripts/scan-english.py --blog post.md      # E14–E20, blog posts only
 ```
 
 ## What the evidence is
@@ -109,7 +109,7 @@ Fix: write is or has.
 
 Measured, about 3 times the human rate; this is the English form of Chinese rule 1. The human baseline has "not only … but also" at 0.11 per thousand words.
 
-Trigger: "not only X but also Y", "It's not just X, it's Y", "It isn't X; it's Y", "This is not about X. It is about Y".
+Trigger: "not only X but also Y", "It's not just X, it's Y", "It isn't X; it's Y", "This is not about X. It is about Y", "The [real/main] problem/goal/challenge isn't X — it's Y".
 
 Fix: when X is a strawman that nobody claimed, state Y directly. When X and Y are both real claims of the text, keep both and join them plainly ("X and Y"). Keep the construction when the text has already described X as a real misreading that it then corrects. Keep it when Y is stronger, wider or more specific than X (test: "even Y" still reads true); 15 of 19 literary cases are of this kind. Keep "It is not A. It is B." when A is what the reader would really infer from the text just before. In 57 argumentative cases from literary prose, none had an invented X.
 
@@ -197,7 +197,18 @@ Measured on this skill's corpora on 2026-12-11; the rules come from Addy Osmani'
 - **E15. No first person.** Trigger: 1000 words or more and no I, my or me. Fix in your own draft: say what the author did, measured or decided, taken from the conversation or the source material. Whole posts: human 4 of 87, Codex 5 of 10, Claude 1 of 9.
 - **E16. Generic paragraphs (the paste test).** Trigger: six or more paragraphs of 40 words or more, and over a third of them have no number, quotation, mid-sentence proper noun, first person, question or time anchor ("last year"). The script lists them. Fix in your own draft: add what only the author has, taken from the conversation, the source material or the user. Never invent a number, an event or a source to pass the check; when none exists, ask the user or cut the paragraph. Whole posts: human 6 of 87, Codex 7 of 10, Claude 2 of 9.
 
-Hedges in short windows cluster: 27% of 600-word human windows have none, so the floors start at 1000 words. When you clean someone else's text, E14–E16 are report-only.
+Hedges in short windows cluster: 27% of 600-word human windows have none, so the floors start at 1000 words. When you clean someone else's text, E14–E20 are report-only.
+
+### E17–E20. Blog syntactic compression, rhythm, and cohesion checks
+
+Measured on 2026-12-29 across 88 human English blog posts (172 thousand-word windows), 25 classic English essays, 17 award papers, 9 Claude blog posts, 10 Codex blog posts, and 492 public human/AI control texts (data.md). Like E14–E16, these apply to English blog posts and personal essays only (`scan-english.py --blog <file>`), never to academic papers.
+
+- **E17. Triad overload (`A, B, and/or C`).** Trigger: three or more inline three-item lists and more than 3.8 per thousand words. Fix: keep lists where all three items carry distinct facts; collapse padded filler triads ("standardization, instrumentation, and synchronization") into what actually happened. Whole posts: human 3 of 88 (3%, 1000w windows 7%), Claude 4 of 9 (AUC 0.73), Codex 10 of 10 (AUC 1.00), public AI 48% (AUC 0.74).
+- **E18. Flat sentence-length rhythm.** Trigger: 12 or more prose sentences, and fewer than 34% of adjacent sentence pairs differ by 10 words or more. Fix: inspect the uniform-length runs the script prints; merge two adjacent medium sentences on one point, or pair a short 5–8 word verdict with a longer mechanism sentence. Whole posts: human 7 of 88 (8%, 1000w windows 13%), Claude 8 of 9 (1−AUC 0.96), Codex 9 of 10 (1−AUC 0.97), public AI 59%.
+- **E19. Derived nominalization overload.** Trigger: 15 or more derived abstract nouns ending in `-tion/-sion/-ment/-ness/-ity/-ance/-ence` (excluding basic nouns such as *question, section, function, version, moment, business, system*) and more than 36 per thousand words. Academic papers average 39.6 per thousand words (Chafe & Danielewicz 1987), so papers skip this check. Fix: rewrite the repeated abstract nouns the script lists as concrete verbs and agents (Williams Principle 2). Whole posts: human 8 of 88 (9%, 1000w windows 10%), Codex 8 of 10 (AUC 0.96), public AI 78% (AUC 0.86).
+- **E20. Unlinked subject switches.** Trigger: 8 or more intra-paragraph sentence transitions, and over 36% of non-initial sentences start with a new noun phrase that has no initial connective or preposition (*but, so, while, in, when*), no anaphoric pronoun or demonstrative (*it, this, that, they, we, I, such*), and no content-word overlap in its first five words with the preceding sentence (Centering Theory, Grosz et al. 1995; direct English counterpart of Chinese `clause.py`). Fix: where a real contrast, cause, or concession holds, write the short link (*but, so, while*) or anchor the subject with *this/that* or a shared topic word; leave genuine apposition or examples alone. Whole posts: human 6 of 88 (7%, 1000w windows 14%), Claude 7 of 9 (AUC 0.96), Codex 10 of 10 (AUC 0.99).
+
+Across all seven blog checks (E14–E20), human blog posts have a median of 0 flags and P90 of 1 flag (only 8 of 88 posts, 9.1%, trigger 2 or more), compared with a median of 3 flags on Claude blogs (7 of 9 ≥2) and 5 flags on Codex blogs (10 of 10 ≥4).
 
 Rules E7, E8, E10 and E12 delete phrases. They are allowed to, because the phrases carry no claim, fact or hedge. After such a deletion every claim of the original is still present.
 

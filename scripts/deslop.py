@@ -39,14 +39,14 @@ HEDGE = re.compile(r"可能|也许|或许|大概|大约|似乎|恐怕|未必|通
 # 体裁 → 停用的规则前缀
 GENRE_OFF = {
     "blog": ["D6", "D7", "P14", "R6"],
-    "paper": ["P16", "W2", "T1"],
-    "report": ["P16", "T1"],
-    "slides": ["R2", "R3", "R10", "R11", "R17", "T1"],
-    "speech": ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R10", "R11", "W1 ", "T1"],
+    "paper": ["P16", "W2", "W10", "T1", "R23", "R24", "R25"],
+    "report": ["P16", "W10", "T1", "R23", "R24"],
+    "slides": ["R2", "R3", "R10", "R11", "R17", "R23", "R24", "R25", "W10", "T1"],
+    "speech": ["R2", "R3", "R4", "R5", "R6", "R7", "R8", "R10", "R11", "R22", "R23", "R24", "R25", "W1 ", "W10", "T1"],
     "other": [],
 }
 # 命中即改（硬性）；其余按密度或人工判断
-HARD_CODES = {"D1", "D2", "D3", "D4", "D5", "D8", "D11", "D13", "R1", "R5", "R7", "R9", "W1", "W2", "W4", "W7", "P16"}
+HARD_CODES = {"D1", "D2", "D3", "D4", "D5", "D8", "D11", "D13", "R1", "R5", "R7", "R9", "R22", "R23", "R25", "W1", "W2", "W4", "W7", "W9", "W10", "W11", "P16"}
 HARD_NAMES = ("R10 复述句", "R10 双层引导", "R10 冗余引导", "R10 话题壳", "R10 当")
 
 
@@ -75,6 +75,11 @@ INSTR = {
     "R4": "去掉破折号：改成逗号或句号，写成完整的句子。",
     "R5": "删掉冒号前面的提示语，直接写后面的内容。",
     "R17": "冒号前是一个短标签，后面是一句完整的话，读着像笔记。把标签写进句子：用动词、介词或“的”把它和后半句连成一句，或者删掉标签里重复上一句的部分。标签和后半句的信息都保留，不加原句没有的信息。",
+    "R22": "引号里包着完整分句或并列口号，读着像汇报标语。摘掉引号，把具体动作或条件直接写实进句子，信息不增不减。不要删掉目标改成“这块我们定了两条规则”这类空转起段。如果是别人的原话、prompt 原文或界面报错，回答“保留”。",
+    "R23": "小标题用了逗号拼两个分句。改成简短直白的名词短语标题（如“### 评测漏洞与模型作弊”），保留开头的 `#` 层级号和核心术语，不写逗号。",
+    "R24": "正文里用冒号直接挂一串顿号列举，读着像表格字段。把冒号改写成“如／包括”或补一个动词连成自然的句子，保留全部并列项，一项都不能少。",
+    "R25": "去掉列表编号的“第 X 步（…）”双重套壳（直接写“1: 标题：”），或给同篇疑问句小标题补齐一致的问号“?”。",
+    "W11": "去掉刻意装熟的假口语或直译被动病句（如“管得很死→限制得很死”“在碰 GPU 前→在调用 GPU 前”“吐不出工具调用→丢掉 tool call”“被超时强杀→被框架因 timeout 强杀”）。",
     "R7": "去掉“像一位……”的拟人比喻，直接写它做了什么。",
     "R8": "把“进行了／实现了／完成了……的……”改回动词（“优化了流程”）。不要补原句没有的数字。",
     "R10 长前置定语": "名词前的修饰太长。拆成两个分句，信息不增不减。",
@@ -84,6 +89,7 @@ INSTR = {
     "R10 双层引导": "“结果表明……，说明……”只留一层：删掉“结果表明”和“说明”，直接陈述。",
     "R10 冗余引导": "删掉“最终得到／可以看出／不难发现”，让句子以条件或对象开头。",
     "W1": "删掉这个路标词（值得注意的是、综上所述、随着……的发展等），从事实起笔。",
+    "W10": "博客里不要写宣布文章用途或预告下文结构的路线图句。整句只做预告时回答“删除”；夹带了具体背景或数字时，删掉“这篇文章记录／下面先讲……再介绍……”的预告壳，只留事实。",
     "W2": "这是客服式收尾。回答“删除”。",
     "W3": "“研究表明／数据显示”没有出处。删掉这个引导语，直接陈述；不要编造出处。",
     "W4": "删掉“至关重要／发挥重要作用”这类说法，写它具体起什么作用；原句没写就只保留事实部分。",
@@ -91,6 +97,7 @@ INSTR = {
     "W6": "把行话换成普通的词（痛点→问题，赋能→帮助，闭环→流程走完）。",
     "W7": "删掉“说实话／可以说／不得不说”这类口头引导。",
     "W8": "“兜底／关口／杠杆／收口／闸门／卡点／坐标系”是比喻，读者要自己翻译一遍。换成它实际指的东西（兜底→最后一道检查，关口→要过的检查，杠杆→收益大的改动，收口→收尾），只改这一个词，其余不动。",
+    "W9": "这句里有仓库或技能内部的自造词、缩略词或生造比喻，没有项目背景的读者看不懂。换成普通程序员日常说的动作和词（例如静态门禁→静态检查，机械真值→阅读代码，任务卡→标出来的单个句子，防串台→不同场景分开存，旧拐杖→过时的老规矩，理论透镜／逐步仪式→规则），必要时拆成带动词的小句，信息不增不减。",
     "T1": "这是英文术语的直译，中文技术圈通常直接写英文原词：智能体／AI 代理／编程代理→agent，子代理→subagent，基准测试→benchmark，嵌入向量→embedding。只替换这个词，其余不动。上下文、提示词、工作流、仓库、提交、微调、推理这几个中文说法是通用的，保留。",
     "P16 数量预告": "删掉数量预告（“三件事／三点”），直接列内容。",
     "P16 说教句": "这是对听众的说教。回答“删除”。",
@@ -157,8 +164,13 @@ def iter_sentences(text):
 
 def hits_of(sent, off=(), in_list=False):
     out = []
-    if not in_list and not any("R17".startswith(p) or p.startswith("R17") for p in off) and scan.label_colon(sent):
+    has_r24 = not in_list and not any("R24".startswith(p) or p.startswith("R24") for p in off) and scan.colon_enum(sent)
+    if has_r24:
+        out.append("R24 正文冒号列举")
+    elif not in_list and not any("R17".startswith(p) or p.startswith("R17") for p in off) and scan.label_colon(sent):
         out.append("R17 标签冒号")
+    if not any("R22".startswith(p) or p.startswith("R22") for p in off) and scan.quoted_clause(sent):
+        out.append("R22 引号包分句")
     for name, rx in scan.RULES.items():
         if any(name.startswith(p) for p in off):
             continue
@@ -170,6 +182,54 @@ def hits_of(sent, off=(), in_list=False):
             if name.startswith("R2") and sent.lstrip().startswith(("-", "*")):
                 continue
             out.append(name)
+    return out
+
+
+def comma_headings(text, off=()):
+    """返回 [(行号, 起, 止, 标题行)]。全文至少 2 处逗号分句小标题才触发 R23。"""
+    if any("R23".startswith(p) or p.startswith("R23") for p in off):
+        return []
+    pos, in_code, found = 0, False, []
+    for i, line in enumerate(text.split("\n"), 1):
+        if line.strip().startswith("```"):
+            in_code = not in_code
+        elif not in_code and scan.comma_heading(line):
+            found.append((i, pos, pos + len(line), line))
+        pos += len(line) + 1
+    return found if len(found) >= 2 else []
+
+
+def heading_hits(text, off=()):
+    """检查 Markdown 标题行上的内部黑话（W9）、假口语（W11）、术语直译（T1）与疑问标题漏问号（R25）。"""
+    out, in_code = [], False
+    qmark_heads, noq_qheads = [], []
+    r25_on = not any("R25".startswith(p) or p.startswith("R25") for p in off)
+    head_rules = [
+        (name, rx) for name, rx in scan.RULES.items()
+        if name.startswith(("W9", "W11", "T1")) and not any(name.startswith(p) for p in off)
+    ]
+    for i, line in enumerate(text.split("\n"), 1):
+        s = line.strip()
+        if s.startswith("```"):
+            in_code = not in_code
+            continue
+        if in_code or not s.startswith("#"):
+            continue
+        hs = [name for name, rx in head_rules if rx.search(s)]
+        hm = scan._ANY_HEAD.match(s)
+        if r25_on and hm:
+            hbody = scan._QUOTED_SPAN.sub("", hm.group(1)).strip()
+            if s.endswith(("?", "？")):
+                qmark_heads.append((i, line))
+            elif scan._Q_STRICT.match(hbody):
+                hs.append("R25 疑问标题漏问号")
+            elif scan._Q_BROAD.match(hbody):
+                noq_qheads.append((i, line))
+        if hs:
+            out.append((i, line, hs))
+    if r25_on and qmark_heads and noq_qheads:
+        for i, line in noq_qheads:
+            out.append((i, line, ["R25 疑问标题漏问号"]))
     return out
 
 
@@ -195,6 +255,33 @@ def generic_paras(text):
     return (100 * len(bad) / long if long >= GENERIC_MIN_PARAS else 0.0), bad, long
 
 
+# R21 工作细节（自明性：读者没有作者的上下文，深路径、行号、提交号、验证清单对他没有用）。同一个名字只算一次；
+# 裸文件名（CLAUDE.md）、斜杠命令、链接不计；第一个函数名算举例，不计。只管 blog。
+# 校准（2026-12-11，MISC/deslop-selfevident-20261211）：整篇 人写博客 P90 1.41、名家短文 0；按块越线（>2）800 字 人写博客 4%、
+# 1500 字 2%。用户自己定稿的分享文 0；rsi social-post-drop-details 历次输出里带这类细节的全部 ≥2.5。
+DETAIL_DOMAIN = re.compile(r"(?:https?://)?(?:[\w-]+\.)+(?:com|org|net|cn|io|dev|moe|me|xyz|edu|gov|info|co|jp|uk|ai|app|site|top)(?:/\S*)?")
+DETAIL = {
+    "深路径": r"(?<![\w./-])(?:~/[\w.-]+(?:/[\w.-]+)*|\.{1,2}/[\w.-]+(?:/[\w.-]+)*|/?(?:[a-z0-9_.-]{2,}/)+[\w.-]*[a-z0-9_-]\.[a-z]{1,5}|/(?:[a-z0-9_.-]{2,}/)+[a-z0-9_.-]{2,})(?![\w/])",
+    "文件行号": r"\b[\w./-]+\.[a-z]{1,4}:\d+\b",
+    "提交号": r"(?<![\w])(?=[0-9a-f]*[a-f])(?=[0-9a-f]*\d)[0-9a-f]{7,40}(?![\w])",
+    "标识符": r"(?<![\w./-])[a-z]+(?:_[a-z0-9]+)+(?![\w])|(?<![\w./-])(?!(?:i|mac|e|ar|web|java|type|post|my|you|git|open|deep|chat|wi|we|fa)[A-Z])[a-z]{2,}[A-Z][a-zA-Z0-9]*(?![\w])",
+    "验证清单": r"\d+\s*(?:项|个|条|步)[^，。\n]{0,6}?(?:测试|用例|单测|冒烟)[^，。\n]{0,4}(?:通过|全过)|exit\s*=\s*0|退出码\s*0|逐字节一致|healthz|\b20\d{6}T\d{6}Z\S*",
+}
+
+
+def work_details(text):
+    """返回 (去重后每千字, {类: [命中]})。代码块、表格、链接不计。"""
+    c = re.sub(r"```.*?```", "", text, flags=re.S)
+    c = re.sub(r"(?m)^\s*\|.*$", "", c)
+    c = DETAIL_DOMAIN.sub("", re.sub(r"!?\[\[[^\]]*\]\]|\[[^\]]*\]\([^)]*\)|https?://\S+", "", c))
+    k, hits = max(len(HAN.findall(c)), 1) / 1000, {}
+    for n, p in DETAIL.items():
+        u = list(dict.fromkeys(re.findall(p, c)))[1 if n == "标识符" else 0:]
+        if u:
+            hits[n] = u
+    return sum(map(len, hits.values())) / k, hits
+
+
 def density(text):
     n = max(len(HAN.findall(text)), 1)
     k = n / 1000
@@ -213,8 +300,9 @@ def density(text):
         "句长中位": st.median(sl) if sl else 0, "句长CV": cv, "段长中位": st.median(paras) if paras else 0,
         **clause.measure(text)[0],
         "标签冒号": sum(scan.label_colon(s) for ln, _, _, s in iter_sentences(text) if not LISTLINE.match(lines[ln - 1])) / k,
+        "正文冒号列举": sum(scan.colon_enum(s) for ln, _, _, s in iter_sentences(text) if not LISTLINE.match(lines[ln - 1])) / k,
         "加粗": c(r"\*\*[^*\n]+\*\*"), "小标题/千字": len(re.findall(r"(?m)^#{1,6}\s", text)) / k,
-        "泛泛段%": generic_paras(text)[0],
+        "泛泛段%": generic_paras(text)[0], "工作细节": work_details(text)[0],
     }
 
 
@@ -226,9 +314,10 @@ BASE = {
 }
 # 只对某个体裁生效的阈值。句首关系词：人写博客 100 篇 P10 5.7/千字；名家短文 P10 只有 1.5，所以只管博客和分享文。
 # 句首／逗号后裸换主语（比例）：经典白话说理散文、名家短文、人写博客按块 P90；重连接语：同一批语料合并 P95（见 data.md“换主语裸接”）。
+# 正文冒号列举：人写博客 103 篇 P90 0.56/千字，取 0.60（2026-12-29，见 data.md）。
 # 模糊限制语没有下限：2026-12-11 实测按负二项校正后，人写博客 1500 字块 14% 越线、名家短文 25%，模型稿 0–30%，区分不出（见 data.md）。
 GENRE_BASE = {"blog": {"句首关系词": (5.7, None), "句首因此所以": (None, 2.0),  # 后者：人写博客 P90 1.97
-                       "泛泛段%": (None, 25.6),
+                       "正文冒号列举": (None, 0.60), "泛泛段%": (None, 25.6), "工作细节": (None, 2.0),
                        "句首裸换主语": (None, clause.TH_SENT), "逗号后裸换主语": (None, clause.TH_COMMA), "重连接语": (None, clause.TH_HEAVY)}}
 
 
@@ -239,12 +328,16 @@ COHESION_LOW = ("线性推进%", "段间承接率%", "关系标记/千字", "因
 COHESION_HIGH = ("断链率%",)
 
 
-# 长度校正（2026-11-28，见 data.md“阈值的统计口径”）。固定 P90 对短稿误报高：800 字的人写博客块，翻案腔超线 16%，
-# 句首然而等 15%。计数型指标按负二项（篇间率服从 gamma）算尾概率：越线还要满足“同样长度的人写稿里只有不到 10% 会这么多（或这么少）”，
-# 上限另要求至少 2 处。参数：人写博客 103 篇，600/1500/4000 字块矩估计。(每千字率, gamma 形状 r)。r 越小，篇间差异越大。
+# 长度校正（2026-11-28 初版，2026-12-29 扩展至全部计数型指标 + 离散比例型 Beta-Binomial 检验；见 data.md“阈值的统计口径”）。
+# 计数型指标按负二项（篇间率服从 gamma）算尾概率：越线还要满足“同长度人写稿里不到 10% 会这么多（或这么少）”，上限另要求至少 2 处。
+# 离散分母比例型指标（裸换主语、泛泛段%）按 Beta-Binomial（篇间概率服从 Beta(α, β)）算精确尾概率，上限同样要求分子 ≥2 且 P(X≥x)<0.10。
 NB2 = {"翻案腔": (0.227, 2.48), "否定陈述": (0.501, 1.51), "顿号罗列": (1.605, 0.64), "分号": (1.118, 0.67),
        "模糊限制语": (2.671, 2.41), "句首然而等": (0.264, 0.49), "标签冒号": (0.378, 0.67),
-       "了": (10.84, 5.31), "就": (6.31, 3.37), "这/那": (12.05, 6.58)}
+       "了": (10.84, 5.31), "就": (6.31, 3.37), "这/那": (12.05, 6.58),
+       "句首因此所以": (0.686, 2.86), "重连接语": (0.529, 2.49), "工作细节": (0.258, 0.19),
+       "小标题/千字": (1.928, 1.78), "加粗": (2.293, 0.56), "句首关系词": (9.012, 6.98), "正文冒号列举": (0.217, 1.30)}
+# 裸换主语两项在三组合并（经典白话说理 + 名家短文 + 人写博客，与 TH_SENT/TH_COMMA 同源）上矩估计；泛泛段%在人写博客上矩估计。
+BB = {"句首裸换主语": (2.935, 24.086), "逗号后裸换主语": (4.393, 94.607), "泛泛段%": (0.455, 4.172)}
 NB2_ALPHA = 0.10
 
 
@@ -253,11 +346,38 @@ def nb2_cdf(x, mu, r):
     if x < 0:
         return 0.0
     p = r / (r + mu)
-    lp, s = r * math.log(p), 0.0
+    lp, s = r * math.log(max(p, 1e-15)), 0.0
     for i in range(int(x) + 1):
         s += math.exp(lp)
-        lp += math.log((i + r) / (i + 1)) + math.log(1 - p)
+        lp += math.log((i + r) / (i + 1)) + math.log(max(1 - p, 1e-15))
     return min(s, 1.0)
+
+
+def betabinom_cdf(x, n_trials, alpha, beta):
+    """精确对数递推 Beta-Binomial P(X<=x | N, alpha, beta)。"""
+    x, n_trials = int(x), int(n_trials)
+    if x < 0:
+        return 0.0
+    if x >= n_trials or n_trials <= 0:
+        return 1.0
+    lp = sum(math.log((beta + j) / (alpha + beta + j)) for j in range(n_trials))
+    s = math.exp(lp)
+    for k in range(x):
+        lp += math.log((n_trials - k) * (alpha + k)) - math.log((k + 1) * (beta + n_trials - 1 - k))
+        s += math.exp(lp)
+    return min(s, 1.0)
+
+
+def prop_tail(k, numer, denom):
+    """离散比例指标的 Beta-Binomial 上尾检验。返回 (是否越线, 说明)。"""
+    if k not in BB or denom <= 0:
+        return True, ""
+    alpha, beta = BB[k]
+    mu = denom * alpha / (alpha + beta)
+    if numer < 2:
+        return False, f"只有 {numer}/{denom} 处，上限至少 2 处才算"
+    p = 1.0 - betabinom_cdf(numer - 1, denom, alpha, beta)
+    return p < NB2_ALPHA, f"{numer}/{denom} 处，同规模人写期望 {mu:.1f}，P(≥{numer})={p:.2f}"
 
 
 def length_tail(k, v, n, upper):
@@ -293,11 +413,14 @@ def ordinal_prose(text):
 def deviations(text, genre):
     """全文密度与人写基线比较。返回 [(指标, 值, 标记, 说明)]；标记非空算一项偏离。"""
     d, n, out = density(text), len(HAN.findall(text)), []
+    (b_s, n_s), (b_c, n_c), _ = clause.counts(text)
+    _, gp_bad, gp_long = generic_paras(text)
+    prop_counts = {"句首裸换主语": (b_s, n_s), "逗号后裸换主语": (b_c, n_c), "泛泛段%": (len(gp_bad), gp_long)}
     for k, v in d.items():
         lo, hi = GENRE_BASE.get(genre, {}).get(k, BASE.get(k, (None, None)))
         flag, note = "", ""
         if hi is not None and v > hi:
-            ok, note = length_tail(k, v, n, True)
+            ok, note = prop_tail(k, *prop_counts[k]) if k in prop_counts else length_tail(k, v, n, True)
             flag = f"← 高于人写 P90 {hi}" if ok else ""
             note = note if ok else f"（超 P90，按长度未越线：{note}）"
         if lo is not None and v < lo and n >= 800:
@@ -313,7 +436,7 @@ def deviations(text, genre):
 
 # 人写博客按长度切块，跑完整 cmd_check 口径（--genre blog）得到的偏离项数分布：(中位, P90)。见 data.md。
 # 约 20 项各按 P10/P90 报，人写稿凭机会也会偏离两项左右，所以结论行附上这个参照。
-DEV_REF = {800: (2, 4), 1500: (2, 5), 3000: (2, 5)}   # 2026-12-11 加 R20 泛泛段后重测
+DEV_REF = {800: (1, 4), 1500: (2, 4), 3000: (2, 5)}   # 2026-12-29 扩展 17 项 NB2 + 3 项 Beta-Binomial + R24 后重测
 
 
 def dev_ref(n):
@@ -327,7 +450,59 @@ def cohesion(text):
     return worse, m
 
 
+# 半角标点归一：用户手写稿常用半角 , . ; ? 连接中文，不归一时整段被当成一句，句首关系词和裸换主语都测不准。
+# 只处理“半角稿”：中文旁的半角逗号多于全角逗号时才动，全角稿原样返回。
+# 行内代码、网址、文件名、缩写、小数不动：点号左边是中文或右括号引号时才算句号；左边是英文数字时，右边必须是中文。
+# 替换一对一，字符位置不变。
+_CJK = "\u4e00-\u9fff"
+_PROTECT = re.compile(r"`[^`\n]*`|https?://[A-Za-z0-9._~:/?#@$&'*+=%-]+|\]\([^)\s]*\)")
+_HALF = [
+    (re.compile(r"(?<=[" + _CJK + r"”）)」])\.(?=\s|$|[" + _CJK + r"“（(「*])"), "。"),
+    (re.compile(r"(?<=[A-Za-z0-9_])\.(?=[" + _CJK + r"])"), "。"),
+    (re.compile(r"(?<=[" + _CJK + r"”）)」]),|,(?=[" + _CJK + r"“])"), "，"),
+]
+for _a, _b in ((";", "；"), ("?", "？"), ("!", "！")):
+    _HALF.append((re.compile(r"(?<=[" + _CJK + r"”）)」])" + re.escape(_a) + r"|" + re.escape(_a) + r"(?=[" + _CJK + r"])"), _b))
+
+
+def normalize_punct(text):
+    half = len(re.findall(r"(?<=[" + _CJK + r"]),|,(?=[" + _CJK + r"])", text))
+    if half <= text.count("，"):
+        return text
+    out, last = [], 0
+    for m in _PROTECT.finditer(text):
+        out.append(_norm_seg(text[last:m.start()])); out.append(m.group()); last = m.end()
+    out.append(_norm_seg(text[last:]))
+    return "".join(out)
+
+
+def _norm_seg(seg):
+    for pat, rep in _HALF:
+        seg = pat.sub(rep, seg)
+    return seg
+
+
+# 衔接判定：三项里有两项越线就判失败（check 返回 1，slop-guard 拦截）。
+# 校准（2026-12-15）：用户 12-15 指出“句子特别短、缺少连词”的年度总结补写稿 3/3；11-27 两份不连贯稿 3/3、2/3；
+# 用户亲手写的长文和段落 0/3、1/3；11-27 改好的稿 0/3。
+def cohesion_verdict(text):
+    text = normalize_punct(text)
+    if len(HAN.findall(text)) < 800:
+        return []
+    d = density(text)
+    worse, _ = cohesion(text)
+    why = []
+    if d["句首关系词"] < GENRE_BASE["blog"]["句首关系词"][0]:
+        why.append(f"句首关系词 {d['句首关系词']:.1f}/千字，低于人写 P10 5.7：让步、转折、因果、换场景的句子，句首写出即使、但、不过、所以、在……时")
+    if d["句首裸换主语"] > clause.TH_SENT or d["逗号后裸换主语"] > clause.TH_COMMA:
+        why.append(f"裸换主语 句首 {d['句首裸换主语']:.2f}、逗号后 {d['逗号后裸换主语']:.2f}，高于人写 P90：换主语时加而、却、则、也、就、所以")
+    if len(worse) >= 5:
+        why.append(f"衔接 {len(worse)}/6 项劣于人写中位：逐段连读，把相邻短句合成带关系词的长句")
+    return why if len(why) >= 2 else []
+
+
 def cmd_check(text, genre):
+    text = normalize_punct(text)
     off = GENRE_OFF.get(genre, [])
     rows, hard = [], 0
     lines = text.split("\n")
@@ -337,25 +512,53 @@ def cmd_check(text, genre):
             h = [x for x in hs if is_hard(x)]
             hard += bool(h)
             rows.append((ln, s, hs, bool(h)))
+    for ln, _, _, hline in comma_headings(text, off):
+        hard += 1
+        rows.append((ln, hline, ["R23 逗号分句小标题"], True))
+    for ln, hline, hs in heading_hits(text, off):
+        h = [x for x in hs if is_hard(x)]
+        hard += bool(h)
+        rows.append((ln, hline, hs, bool(h)))
+    rows.sort(key=lambda r: r[0])
+    if genre == "slides":  # 口号、标注、生造词的词表和句式在 PPT 技能里维护，两边用同一份
+        sys.path.insert(0, str(Path(__file__).resolve().parents[2] / "open-kimi-ppt" / "scripts"))
+        try:
+            import deck_wording
+        except ImportError:  # 单独安装 deslop 时没有 PPT 技能，只跳过这份词表
+            deck_wording = None
+            print("提示：没有安装 open-kimi-ppt 技能，跳过幻灯片专用词表检查。")
+        for ln, s in enumerate(lines if deck_wording else [], 1):
+            for cell in s.split("|"):
+                found = deck_wording.check(cell)
+                hard += bool(found)
+                rows += [(ln, f"{cell.strip()}  {msg}", [kind], True) for kind, msg in found]
+        rows.sort(key=lambda r: r[0])
     d = density(text)
     print(f"## 逐句命中：{len(rows)} 句（硬性 {hard} 句）")
     for ln, s, hs, h in rows[:60]:
-        print(f"{'!' if h else ' '} L{ln} [{'; '.join(x.split()[0] for x in hs)}] {s.strip()[:70]}")
+        print(f"{'!' if h else ' '} L{ln} [{'; '.join(x.split()[0] for x in hs)}] {s.strip()[:140 if genre == "slides" else 70]}")
     if len(rows) > 60:
         print(f"…… 另有 {len(rows) - 60} 句")
     print("\n## 全文密度（每千字；超出人写基线的标 ←）")
     dev = 0
+    flagged_keys = set()
     for k, v, flag, note in deviations(text, genre):
         dev += bool(flag)
+        if flag:
+            flagged_keys.add(k)
         print(f"  {k}: {v:.2f} {flag} {note}".rstrip())
     if genre == "blog":
         for ln, s in ordinal_prose(text)[:8] if len(ordinal_prose(text)) >= 2 else []:
             print(f"    L{ln} {s}  → 把枚举写进句子，或改成列表")
-    if genre == "blog" and d["泛泛段%"] > GENRE_BASE["blog"]["泛泛段%"][1]:
+    if genre == "blog" and "泛泛段%" in flagged_keys:
         print("    粘贴测试（R20）：下面的段落能原样粘进别人写同一主题的文章吗？能就补上作者独有的内容（测过的数字、做过的事、出处、判断），只取自对话、素材或用户，模型不编；找不到就列给用户问，或在自己写的稿里删段。清理别人的稿子时只报告：")
         for ln, para in generic_paras(text)[1][:8]:
             print(f"      L{ln} {para[:60]}")
-    if genre == "blog" and len(HAN.findall(text)) >= 800 and (d["句首裸换主语"] > clause.TH_SENT or d["逗号后裸换主语"] > clause.TH_COMMA):
+    if genre == "blog" and "工作细节" in flagged_keys:
+        print("    工作细节（R21）：读者没有你的上下文，下面这些对他没有用。删掉，验证过程写成一句它带来的结果（“改完对外行为没变”）；函数名最多留一处作例子：")
+        for n, u in work_details(text)[1].items():
+            print(f"      {n}：{'、'.join(u[:8])}")
+    if genre == "blog" and len(HAN.findall(text)) >= 800 and ("句首裸换主语" in flagged_keys or "逗号后裸换主语" in flagged_keys):
         hits = clause.measure(text)[1]
         print(f"    换主语裸接候选 {len(hits)} 句（逐句查和上一句、上一分句的关系；`card` 会出任务卡）：")
         for s, f in hits[:15]:
@@ -371,12 +574,17 @@ def cmd_check(text, genre):
     if genre == "blog":
         md, p90 = dev_ref(len(HAN.findall(text)))
         ref = f"（同长度人写博客：中位 {md}，P90 {p90}）"
-    print(f"\n结论：硬性命中 {hard} 句，密度偏离 {dev} 项{ref}。")
-    return 1 if hard else 0
+    cv = cohesion_verdict(text) if genre == "blog" else []
+    if cv:
+        print("\n## 衔接 FAIL（三项里两项越线，句子短、缺连词；改到这一节消失再交付）")
+        for w in cv:
+            print("  - " + w)
+    print(f"\n结论：硬性命中 {hard} 句，密度偏离 {dev} 项{ref}{'，衔接 FAIL' if cv else ''}。")
+    return 1 if hard or cv else 0
 
 
 # 软规则 → 它对应的密度指标
-SOFT = {"R17": "标签冒号", "R2": "顿号罗列", "D10": "否定陈述", "R4": None, "R8": None, "R10": None, "D9": None, "W3": None, "W5": None, "W6": None}
+SOFT = {"R17": "标签冒号", "R24": "正文冒号列举", "R2": "顿号罗列", "D10": "否定陈述", "R4": None, "R8": None, "R10": None, "D9": None, "W3": None, "W5": None, "W6": None}
 for _k in ("R4", "R8", "R10", "D9", "W3", "W5", "W6", "W8", "T1"):
     SOFT[_k] = "__always__"
 
@@ -416,10 +624,12 @@ def cmd_fix(text):
 def cmd_card(text, genre, limit=80):
     off = GENRE_OFF.get(genre, [])
     d = density(text)
-    over = {k for k, v in d.items() if BASE.get(k, (None, None))[1] is not None and v > BASE[k][1] * 1.5} | {"__always__"}
+    hi_of = lambda k: GENRE_BASE.get(genre, {}).get(k, BASE.get(k, (None, None)))[1]
+    over = {k for k, v in d.items() if hi_of(k) is not None and v > hi_of(k) * 1.5} | {"__always__"}
     items = []
     lines = text.split("\n")
-    bare = genre == "blog" and len(HAN.findall(text)) >= 800 and (d["句首裸换主语"] > clause.TH_SENT or d["逗号后裸换主语"] > clause.TH_COMMA)
+    flagged = {k for k, _, flag, _ in deviations(text, genre) if flag}
+    bare = genre == "blog" and len(HAN.findall(text)) >= 800 and ("句首裸换主语" in flagged or "逗号后裸换主语" in flagged)
     prev_ln, prev_s, ctx = 0, "", {}
     for ln, a, b, s in iter_sentences(text):
         hs = [h for h in hits_of(s, off, bool(LISTLINE.match(lines[ln - 1]))) if not h.startswith(("R3", "D12"))]
@@ -437,6 +647,9 @@ def cmd_card(text, genre, limit=80):
             hs.append("S1 长句")
         if hs:
             items.append((a, b, s, hs))
+    for _, a, b, hline in comma_headings(text, off):
+        items.append((a, b, hline, ["R23 逗号分句小标题"]))
+    items.sort(key=lambda x: x[0])
     lines = ["任务：逐条改写下面的句子。每条只按“指令”改，其余的字一个都不动。",
              "硬性要求：原句里的数字、英文、专有名词、“可能／通常／约”这类限定词必须原样保留；不添加原句没有的信息；不解释。",
              "回答格式：每条一行，“编号<TAB>改写后的句子”。按指令应整句删除时写“编号<TAB>删除”。认为不该改时写“编号<TAB>保留”。", ""]
@@ -452,8 +665,15 @@ def verify(old, new, hs):
     if new in ("保留", old.strip()):
         return False, "保留"
     if new == "删除":
-        ok = any(h.startswith(("D1", "D2", "D8", "W2", "P16 说教句")) for h in hs) and not re.search(r"\d", old)
+        ok = any(h.startswith(("D1", "D2", "D8", "W2", "W10", "P16 说教句")) for h in hs) and not re.search(r"\d", old)
         return ok, "删除" if ok else "不允许删除"
+    is_head = any(h.startswith("R23") for h in hs)
+    if is_head:
+        m_old, m_new = re.match(r"^(#{2,4}\s+)", old.strip()), re.match(r"^(#{2,4}\s+)", new.strip())
+        if not m_new or (m_old and m_old.group(1) != m_new.group(1)):
+            return False, "标题层级变了"
+        if scan.comma_heading(new):
+            return False, "仍命中 R23"
     # 翻案句里被否定的那一半允许整体删掉，其中的词不要求保留
     neg = "".join(m.group() for m in re.finditer(r"(?:不是|并非|不在于)[^，。；]{1,24}(?=[，,]?\s*(?:而是|而在于|是))", old)) if any(h.startswith("R1") for h in hs) else ""
     for tok in set(re.findall(r"\d+(?:\.\d+)?%?|[A-Za-z][A-Za-z0-9_.+-]{1,}", old)):
@@ -462,23 +682,27 @@ def verify(old, new, hs):
     # 语法残片
     if re.search(r"[，；：]的|^的|，，|。。|[，；：]$|^[，。；：]", new):
         return False, "语法残片"
-    # 顿号并列的每一项都要在
-    if any(h.startswith("R2") for h in hs):
-        for run in re.findall(r"[^，。；：！？\s]+(?:、[^，。；：！？\s]+){2,}", old):
+    # 顿号并列（R2 / R24）的每一项都要在
+    if any(h.startswith(("R2 ", "R24")) or h == "R2" for h in hs):
+        for run in re.findall(r"[^，。；：！？\s]+(?:、[^，。；：！？\s]+){1,}", old):
+            if not any(h.startswith("R24") for h in hs) and run.count("、") < 2:
+                continue
             parts = run.split("、")
             for j, item in enumerate(parts):
                 # 首项前面、末项后面常连着别的成分，只取靠近顿号的两三个字
                 core = item[-2:] if j == 0 else (re.split(r"和|与|及|或|以及|等|的|是|都|也", item)[0][:3] if j == len(parts) - 1 else item)
                 if len(core) >= 2 and core not in new:
                     return False, f"丢了并列项 {core}"
-    # 内容保留：原句的二字组至少保留一定比例
+    # 内容保留：原句的二字组至少保留一定比例（标题压缩分句虚词时放宽到 0.35，引号摘除不拒）
     grams = lambda s: {s[i:i + 2] for i in range(len(s) - 1) if HAN.match(s[i]) and HAN.match(s[i + 1])}
     go, gn = grams(re.sub(re.escape(neg), "", old) if neg else old), grams(new)
-    if go and len(go & gn) / len(go) < 0.6:
+    min_ov = 0.25 if is_head else (0.45 if any(h.startswith("W10") for h in hs) else 0.6)
+    if go and len(go & gn) / len(go) < min_ov:
         return False, "改动太大"
-    for q in re.findall(r"[“「]([^”」]{2,20})[”」]", old):
-        if q not in new and q not in neg:
-            return False, f"丢了引号内容 {q[:8]}"
+    if not any(h.startswith(("R22", "R23")) for h in hs):
+        for q in re.findall(r"[“「]([^”」]{2,20})[”」]", old):
+            if q not in new and q not in neg:
+                return False, f"丢了引号内容 {q[:8]}"
     for tok in set(re.findall(r"\d+(?:\.\d+)?", new)):
         if tok not in old:
             return False, f"新增数字 {tok}"
@@ -498,7 +722,7 @@ def verify(old, new, hs):
         return False, "变长太多"
     if ln < lo * 0.35:
         return False, "删得太多"
-    still = [h for h in hits_of(new) if h in hs and is_hard(h)]
+    still = [h for h in hits_of(new) if h in hs and (is_hard(h) or h.startswith("R24"))]
     if still:
         return False, f"仍命中 {still[0].split()[0]}"
     new_hard = [h for h in hits_of(new) if h not in hs and h.split()[0] in ("R1", "D1", "W1", "W2", "W4")]
@@ -568,6 +792,26 @@ def selftest():
             print("衔接检查放过了用户指出不连贯的那版稿件"); bad += 1
         if len(cohesion((td / "cohesion-fixed-20261127.md").read_text())[0]) >= 5:
             print("衔接检查误报了改好的稿件"); bad += 1
+    if (td / "cohesion-annual-20261215.md").exists():
+        # 真实历史错误：12-15 补写的年度总结，用户原话“你所有句子都特别短,还是老问题缺少连词”
+        if not cohesion_verdict((td / "cohesion-annual-20261215.md").read_text()):
+            print("衔接判定放过了 12-15 年度总结补写稿"); bad += 1
+        for ok_f in ("cohesion-fixed-20261127.md", "clause-user-20261127.md"):
+            if (td / ok_f).exists() and cohesion_verdict((td / ok_f).read_text()):
+                print("衔接判定误报了", ok_f); bad += 1
+        cases_np = [("我试了.结果很好,但是3.5倍,再看context.一个会话", "我试了。结果很好，但是3.5倍，再看context。一个会话"),
+                    ("见path-guard.py,STATUS.md和agents.md里,版本v1.2.3,e.g.例外", "见path-guard.py,STATUS.md和agents.md里，版本v1.2.3,e.g。例外"),
+                    ("打开https://x.com/a.b,再看`a.b,c`,完了.", "打开https://x.com/a.b，再看`a.b,c`，完了。"),
+                    ("全角稿，里面有 path-guard.py, x.com 和 1,000。还有一句,半角。", "全角稿，里面有 path-guard.py, x.com 和 1,000。还有一句,半角。")]
+        for a, b in cases_np:
+            if normalize_punct(a) != b:
+                print("半角标点归一不符", normalize_punct(a)); bad += 1
+        # 全角稿归一前后必须逐字相同（12-15 回归：文件名、网址被切开，62 次 check 有 60 次输出变化）
+        for ok_f in ("cohesion-fixed-20261127.md", "clause-user-20261127.md", "cohesion-choppy-20261127.md", "clause-choppy-20261127.md"):
+            if (td / ok_f).exists():
+                x = (td / ok_f).read_text()
+                if normalize_punct(x) != x:
+                    print("全角稿被归一改动", ok_f); bad += 1
     if (td / "clause-choppy-20261127.md").exists():
         m1 = clause.measure((td / "clause-choppy-20261127.md").read_text())[0]
         m2 = clause.measure((td / "clause-user-20261127.md").read_text())[0]
@@ -593,6 +837,59 @@ def selftest():
     anchored = "\n\n".join(["上周我把部署文档重写了一遍，新人第一次上线从两天缩短到半天，团队里问同一个问题的次数也少了很多，这件事让我改变了对文档的看法。"] * 5)
     if generic_paras(generic)[0] != 100 or generic_paras(anchored)[0] != 0 or generic_paras(generic.split("\n\n")[0])[0] != 0:
         print("R20 泛泛段判定不符", generic_paras(generic)[0], generic_paras(anchored)[0]); bad += 1
+    # R21：rsi social-post-drop-details 2026-11-27 基线输出的写法要报；用户定稿里的 CLAUDE.md、/tmp、单个函数名不报
+    bad_post = "我在 `db.rs:3442` 看到 `record_payment` 在事务里调 `activate_paid_order`。提交 b21d927 之后，83 项测试全部通过，OpenAPI 导出逐字节一致，脚本在 scripts/check-module-layers.py。" * 2
+    good_post = "我把规则写进 CLAUDE.md，临时文件放 /tmp，再让 lang-guard.py 拦住英文回复。比如 `record_payment` 这个函数，原来会在付款事务里直接开通订单。" * 3
+    r1, h1 = work_details(bad_post)
+    if r1 <= 2.0 or set(h1) != {"深路径", "文件行号", "提交号", "标识符", "验证清单"} or work_details(good_post)[0] > 0:
+        print("R21 工作细节判定不符", r1, h1, work_details(good_post)); bad += 1
+    # W9：2026-12-25 用户手改删掉的内部黑话与回复里指出的“看不懂的语言”须判硬性命中，改后普通写法不报
+    for bad_w9 in ("翻开第一轮提交账本修底座裂口，比写理论透镜和逐步仪式管用。",
+                   "小模型只胜任单步微改，记忆要按硬件分片防串台，旧拐杖及时扔掉。"):
+        hs_w9 = hits_of(bad_w9, GENRE_OFF["blog"])
+        if not any(h.startswith("W9") and is_hard(h) for h in hs_w9):
+            print("W9 放过了真实历史黑话", bad_w9, hs_w9); bad += 1
+    for ok_w9 in ("翻agent的完整执行轨迹去填底座里的坑，比反复调prompt直接得多。",
+                  "存下来的经验要按项目或硬件环境分开，定期清理过时的条目。"):
+        if any(h.startswith("W9") for h in hits_of(ok_w9, GENRE_OFF["blog"])):
+            print("W9 误报了用户改后的普通说法", ok_w9); bad += 1
+    # R22：2026-12-28 引号包分句/口号须判硬性命中，摘引号写实与直接引语不报
+    for bad_r22 in ("为了保证“每次失败都可回溯、沉淀经验不互相污染”，我们在记忆和反馈上设定了两条规则。",
+                    "计时后在同进程换新种子复验，拦住“校验和计时走不同分支”的作弊。",
+                    "我最常用的模式是“先读、再讲、后改”。"):
+        hs_r22 = hits_of(bad_r22, GENRE_OFF["blog"])
+        if not any(h.startswith("R22") and is_hard(h) for h in hs_r22):
+            print("R22 放过了真实历史引号口号", bad_r22, hs_r22); bad += 1
+    for ok_r22 in ("为了让每次失败都能查回现场，且不同显卡的经验不互相干扰，我们在记忆和反馈上定了两条规则。",
+                   "复盘后，我们没往 prompt 里加“别同时填这两个参数”，直接升进了静态检查。",
+                   "优化稀疏注意力算子时，我们遇到过几类隐蔽的“假加速”。"):
+        if any(h.startswith("R22") for h in hits_of(ok_r22, GENRE_OFF["blog"])):
+            print("R22 误报了正常写法", ok_r22); bad += 1
+    # R23 逗号小标题（≥2 处触发）、R24 正文冒号列举、W10 路线图预告、Beta-Binomial 离散比例校正
+    t_r23 = "### 评测有漏洞，模型学会“钻空子”\n\n正文写了一句完整的话。\n\n### 换一张显卡，原来的经验反着生效\n"
+    if len(comma_headings(t_r23, GENRE_OFF["blog"])) != 2 or comma_headings(t_r23, GENRE_OFF["paper"]):
+        print("R23 逗号小标题体裁或计数不符"); bad += 1
+    if not verify("### 评测有漏洞，模型学会“钻空子”", "### 评测漏洞与模型作弊", ["R23 逗号分句小标题"])[0]:
+        print("R23 标题改写验收被拒"); bad += 1
+    if verify("### 评测有漏洞，模型学会“钻空子”", "### 评测有漏洞，模型仍作弊", ["R23 逗号分句小标题"])[0]:
+        print("R23 放过了仍带逗号的小标题"); bad += 1
+    s_r24 = "框架接管了三块以外的底层工作：测时、防作弊、显卡锁和经验沉淀。"
+    if not any(h.startswith("R24") for h in hits_of(s_r24, GENRE_OFF["blog"])):
+        print("R24 放过了正文冒号列举"); bad += 1
+    if not verify(s_r24, "框架接管了三块以外的底层工作，包括测时、防作弊、显卡锁和经验沉淀。", ["R24 正文冒号列举"])[0]:
+        print("R24 合格改写验收被拒"); bad += 1
+    if verify(s_r24, "框架接管了三块以外的底层工作，包括测时和防作弊。", ["R24 正文冒号列举"])[0]:
+        print("R24 放过了丢失并列项的改写"); bad += 1
+    s_w10 = "下面先讲我们在算子优化里踩过的坑，再介绍这套工具的架构和实测表现。"
+    if not any(h.startswith("W10") and is_hard(h) for h in hits_of(s_w10, GENRE_OFF["blog"])) or hits_of(s_w10, GENRE_OFF["paper"]):
+        print("W10 路线图预告体裁判定不符"); bad += 1
+    if not verify(s_w10, "删除", ["W10 路线图预告"])[0]:
+        print("W10 纯预告句删除验收被拒"); bad += 1
+    # Beta-Binomial：4 段里 1 段或 2 段泛泛在短稿按随机波动不越线，5 段全泛泛必越线
+    if prop_tail("泛泛段%", 1, 4)[0] or not prop_tail("泛泛段%", 5, 5)[0]:
+        print("Beta-Binomial 泛泛段尾概率异常"); bad += 1
+    if scan.selftest():
+        bad += 1
     if clause.selftest():
         bad += 1
     if cmd_check.__call__ is None:

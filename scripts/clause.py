@@ -109,7 +109,8 @@ def sentences(text):
             prev = x
 
 
-def measure(text):
+def counts(text):
+    """返回 ((句首裸接数, 句首总转换数), (逗号后裸接数, 逗号后总分句数), hits)。供 Beta-Binomial 检验使用。"""
     n_s = n_c = b_s = b_c = 0
     hits = []
     for prev, s in sentences(text):
@@ -121,6 +122,11 @@ def measure(text):
         b_c += sum(1 for k, _ in f if k == "逗号后")
         if f:
             hits.append((s, f))
+    return (b_s, n_s), (b_c, n_c), hits
+
+
+def measure(text):
+    (b_s, n_s), (b_c, n_c), hits = counts(text)
     hz = len(HZ.findall(text)) or 1
     return {"句首裸换主语": b_s / n_s if n_s else 0.0, "逗号后裸换主语": b_c / n_c if n_c else 0.0,
             "重连接语": len(HEAVY.findall(text)) * 1000 / hz}, hits

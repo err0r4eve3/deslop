@@ -4,7 +4,7 @@
   python3 -I scan-english.py --selftest
   python3 -I scan-english.py --density file1.txt file2.txt ...   # 每千词命中数
   python3 -I scan-english.py --show N file.txt                   # 每条规则打印前 N 个命中供抽样
-  python3 -I scan-english.py --blog file.md ...                  # 英文博客：E14 对冲下限、E15 第一人称下限、E16 泛泛段（粘贴测试）
+  python3 -I scan-english.py --blog file.md ...                  # 英文博客：E14–E20（对冲、第一人称、泛泛段、三联并列、句长节奏、名词化、裸换主语）
 
 规则与 references/english.md 的规则（E1–E13；脚本内键名沿用蒸馏时的编号）对应。所有正则只定位字面形态，不判断语义。
 改规则前先 --show 20 抽样看命中，再看频率。
@@ -29,7 +29,10 @@ RULES = {
     "E3b_moreover_furthermore_start": re.compile(r"(?:^|[.!?]\s+)(?:Moreover|Furthermore),", re.M),
     # 句法
     "S1_not_only_but_also": re.compile(r"\bnot only\b[^.;!?]{3,120}\bbut (?:also )?\b", I),
-    "S2_not_just_its": re.compile(r"\b(?:it(?:'|’)?s|it is|this is|that(?:'|’)?s|this isn(?:'|’)t|isn(?:'|’)t) (?:not )?(?:just|merely|simply|only)\b[^.;!?]{2,80}[,;—-]\s*(?:it(?:'|’)?s|it is|but)\b", I),
+    "S2_not_just_its": re.compile(
+        r"\b(?:(?:it(?:'|’)?s|it is|this is|that(?:'|’)?s|this isn(?:'|’)t|isn(?:'|’)t) (?:not )?(?:just|merely|simply|only)|"
+        r"the (?:real |main |actual |core |bigger )?(?:goal|problem|issue|challenge|question|point|trick|secret|key|difference|bottleneck) (?:isn(?:'|’)t|is not|wasn(?:'|’)t|was not))"
+        r"\b[^.;!?]{2,80}[,;—-]\s*(?:it(?:'|’)?s|it is|but)\b", I),
     "S3_not_x_but_y": re.compile(r"\b(?:is|was|are|were) not (?!only\b)[^.;!?]{2,60}[,;]?\s+(?:but|rather)\b", I),
     "S4_worth_noting": re.compile(r"\b(?:it(?:'|’)?s|it is) (?:worth noting|important to note|crucial to|important to (?:recognize|understand|remember))\b", I),
     "S5_plays_role": re.compile(r"\bplays? (?:a|an) (?:crucial|pivotal|vital|key|significant|important|critical) role\b", I),
@@ -53,7 +56,8 @@ POS = {
     "E1_strong_vocab": ["This study delves into the intricacies of gene regulation."],
     "E3_additionally_start": ["We trained it. Additionally, we tested it."],
     "S1_not_only_but_also": ["This is not only dismissive but also unnecessarily harsh."],
-    "S2_not_just_its": ["That's not just a sourcing issue — it's a systemic bias."],
+    "S2_not_just_its": ["That's not just a sourcing issue — it's a systemic bias.",
+                        "The real problem isn't latency — it's tail variance."],
     "S3_not_x_but_y": ["The viewer is presented with an image that is not grounded in mastery, but in performance."],
     "S4_worth_noting": ["It is worth noting that the sample is small."],
     "S5_plays_role": ["Water plays a crucial role in cell signalling."],
@@ -74,57 +78,165 @@ NEG = {
 }
 
 
-# --blog：Addy Osmani《Good writing, with or without an agent》（2026-12-08）里能量化的三条，只用于英文博客和个人长文，论文不用。
-# 校准（2026-12-11，MISC/deslop-goodwriting-20261211）：人写英文博客 87 篇；模型组 Claude 9 篇、Codex 10 篇，样本小。
-# 对冲词在人写稿里扎堆出现，600 词窗口里 27% 一处都没有，所以 E14、E15 只在 ≥1000 词、计数为 0 时报。
-# 越线数按本脚本整篇跑（人写 87 篇／Codex 10 篇／Claude 9 篇，其中 ≥1000 词的 79／10／3 篇）；括号里是人写 1200 词块的误报。
-#   E14 零对冲词：4/87（12%），Codex 4/10，Claude 1/9。原文：删光 probably 和 I think，读起来像没人写的。
-#   E15 零第一人称：4/87（6%），Codex 5/10，Claude 1/9。
-#   E16 泛泛段 >33%（≥6 个 40 词以上的段；段里没有数字、引号、句中专名、第一人称、问句或亲历时间词）：6/87（14%），Codex 7/10，Claude 2/9。
+# --blog：英文博客与个人长文专属检查（论文不用）：
+# 1) E14–E16 来自 Addy Osmani《Good writing, with or without an agent》（2026-12-11 校准，87 篇人写博客）：
+#    E14 零对冲词（≥1000 词）：人写 4/87（1200 词块 12%），Codex 4/10，Claude 1/9。
+#    E15 零第一人称（≥1000 词）：人写 4/87（块 6%），Codex 5/10，Claude 1/9。
+#    E16 泛泛段 >33%（≥6 个 ≥40 词段）：人写 6/87（块 14%），Codex 7/10，Claude 2/9。
+# 2) E17–E20 来自 2026-12-29 多语料语言学与统计校准（人写英文博客 88 篇 / 172 个千词块，对照 Claude 博客 9 篇、Codex 10 篇、公开对照 492 篇）：
+#    E17 三联并列 >3.8/千词（且 ≥3 处）：人写整篇 3/88（块 7%），Claude 4/9（AUC 0.73），Codex 10/10（AUC 1.00），公开 AI 48%。
+#    E18 邻句长差 ≥10 词比例 <34%（≥12 句）：人写整篇 7/88（块 13%），Claude 8/9（1-AUC 0.96），Codex 9/10（1-AUC 0.97），公开 AI 59%。
+#    E19 派生抽象名词化 >36/千词（且 ≥15 处）：人写整篇 8/88（块 10%），Codex 8/10（AUC 0.96），公开 AI 78%（论文中位 39.6 属体裁常态，故仅限博客）。
+#    E20 段内无衔接裸换主语 >36%（≥8 次句间转换；句首无连词/介词、无回指代词且前 5 词与上句无实词重叠）：人写整篇 6/88（块 14%），Claude 7/9（AUC 0.96），Codex 10/10（AUC 0.99）。
 BLOG_HEDGE = re.compile(r"\b(?:probably|maybe|perhaps|might|I think|I suspect|I guess|likely|seems?|not sure)\b", I)
 BLOG_I = re.compile(r"\bI\b|\bmy\b|\bme\b")
 BLOG_ANCHOR = re.compile(
     r"\d|[“\"]|(?<=[a-z,;] )[A-Z][a-z]+|\b(?:I|my|me|we|our)\b|\?|!|\b(?:last|that) (?:year|week|month|day|time)\b|\byesterday\b"
     r"|\b(?:she|he) (?:\w+ed|was|had|said)\b")
-BLOG_TH = {"E14 hedges": (1, None), "E15 first person": (1, None), "E16 generic paragraphs %": (None, 33.3)}
+BLOG_NOM_RX = re.compile(r"\b([A-Za-z]{4,}(?:tion|sion|ment|ness|ity|ance|ence)s?)\b", I)
+BLOG_NOM_STOP = {
+    "question", "mention", "section", "function", "version", "option", "position", "condition", "action",
+    "nation", "station", "portion", "motion", "notion", "moment", "comment", "element", "document",
+    "argument", "experiment", "department", "environment", "business", "witness", "illness", "darkness",
+    "fitness", "city", "cities", "community", "university", "quality", "quantity", "ability", "activity",
+    "security", "reality", "society", "authority", "majority", "priority", "entity", "utility",
+    "instance", "distance", "chance", "balance", "finance", "advance", "glance", "dance", "difference",
+    "experience", "evidence", "reference", "sequence", "sentence", "science", "presence", "absence",
+    "silence", "audience", "conference", "influence", "license",
+}
+BLOG_ANAPH = re.compile(r"^(?:It|This|That|These|Those|They|He|She|We|I|You|Such|Here|There|One|Both|All|None|Some|Many|Most)\b", I)
+BLOG_CONJ = re.compile(
+    r"^(?:But|And|So|Yet|Or|Nor|For|However|Moreover|Furthermore|Additionally|Therefore|Thus|Hence|Instead|Still|"
+    r"Meanwhile|Otherwise|Because|Although|Though|While|When|Whenever|Where|If|Unless|Since|After|Before|Once|Until|"
+    r"As|In|On|At|By|With|Without|From|To|Under|Over|Across|Through|Despite|During|Within|Beyond|First|Second|Third|"
+    r"Finally|Next|Then|Later|Soon|Today|Yesterday|Now)\b", I)
+BLOG_STOP4 = {"the", "from", "with", "that", "this", "they", "them", "have", "been", "were", "what", "when", "into", "than", "only", "also"}
+BLOG_WORD = re.compile(r"[A-Za-z][A-Za-z'’-]*")
+BLOG_TH = {
+    "E14 hedges": (1, None),
+    "E15 first person": (1, None),
+    "E16 generic paragraphs %": (None, 33.3),
+    "E17 triads / 1000w": (None, 3.8),
+    "E18 length jumps >=10w %": (34.0, None),
+    "E19 nominalizations / 1000w": (None, 36.0),
+    "E20 unlinked subject switches %": (None, 36.0),
+}
 BLOG_MIN_WORDS = 1000   # E14、E15 的最短篇幅
 BLOG_MIN_PARAS = 6      # E16 的最少合格段数
 
 
+def _strip_code(t):
+    t = re.sub(r"```.*?```", "", t, flags=re.S)
+    return re.sub(r"`[^`\n]*`", "", t)
+
+
 def blog_paras(t):
     out = []
-    for i, l in enumerate(t.split("\n"), 1):
+    for i, l in enumerate(_strip_code(t).split("\n"), 1):
         s = l.strip()
         if s and not s.startswith(("#", "|", "```", ">", "-", "*", "!")) and not re.match(r"\d+[.)]\s", s) and len(s.split()) >= 40:
             out.append((i, s))
     return out
 
 
+def _blog_sents(t):
+    sents, para_sents = [], []
+    for l in _strip_code(t).split("\n"):
+        s = l.strip()
+        if not s or s.startswith(("#", "|", ">", "-", "*", "!")) or re.match(r"^\d+[.)]\s", s):
+            continue
+        ss = [x.strip() for x in re.split(r"(?<=[.!?])\s+(?=[A-Z“\"'])", s) if len(BLOG_WORD.findall(x)) >= 4]
+        if ss:
+            sents.extend(ss)
+            para_sents.append(ss)
+    return sents, para_sents
+
+
 def blog_metrics(t):
+    clean = _strip_code(t)
+    nw = max(1, len(BLOG_WORD.findall(clean)))
+    kw = nw / 1000.0
     ps = blog_paras(t)
     gen = [(i, p) for i, p in ps if not BLOG_ANCHOR.search(p)]
-    m = {"E14 hedges": len(BLOG_HEDGE.findall(t)), "E15 first person": len(BLOG_I.findall(t)),
-         "E16 generic paragraphs %": 100 * len(gen) / len(ps) if len(ps) >= BLOG_MIN_PARAS else 0.0}
-    return m, gen
+    sents, para_sents = _blog_sents(t)
+    sl = [len(BLOG_WORD.findall(s)) for s in sents]
+
+    triads = [m.group(0) for m in RULES["S9_triad"].finditer(clean)]
+    triad_rate = (len(triads) / kw) if len(triads) >= 3 else 0.0
+
+    jump_pct = (100.0 * sum(1 for a, b in zip(sl, sl[1:]) if abs(a - b) >= 10) / (len(sl) - 1)) if len(sl) >= 12 else 100.0
+    mono_runs = [sents[i] for i in range(len(sl) - 2) if max(sl[i:i + 3]) - min(sl[i:i + 3]) <= 4]
+
+    noms = [m.group(1).lower() for m in BLOG_NOM_RX.finditer(clean)
+            if m.group(1).lower() not in BLOG_NOM_STOP and m.group(1).lower().rstrip("s") not in BLOG_NOM_STOP]
+    nom_rate = (len(noms) / kw) if len(noms) >= 15 else 0.0
+
+    bare_pairs, tot_trans = [], 0
+    for ss in para_sents:
+        for a, b in zip(ss, ss[1:]):
+            tot_trans += 1
+            if BLOG_CONJ.match(b) or BLOG_ANAPH.match(b):
+                continue
+            wa = {w.lower() for w in BLOG_WORD.findall(a) if len(w) >= 4 and w.lower() not in BLOG_STOP4}
+            wb5 = {w.lower() for w in BLOG_WORD.findall(b)[:5] if len(w) >= 4 and w.lower() not in BLOG_STOP4}
+            if wb5 and not (wa & wb5):
+                bare_pairs.append((a, b))
+    bare_pct = (100.0 * len(bare_pairs) / tot_trans) if tot_trans >= 8 else 0.0
+
+    m = {
+        "E14 hedges": len(BLOG_HEDGE.findall(clean)),
+        "E15 first person": len(BLOG_I.findall(clean)),
+        "E16 generic paragraphs %": 100 * len(gen) / len(ps) if len(ps) >= BLOG_MIN_PARAS else 0.0,
+        "E17 triads / 1000w": triad_rate,
+        "E18 length jumps >=10w %": jump_pct,
+        "E19 nominalizations / 1000w": nom_rate,
+        "E20 unlinked subject switches %": bare_pct,
+    }
+    details = {"gen": gen, "triads": triads, "mono": mono_runs, "noms": noms, "bare": bare_pairs}
+    return m, details
 
 
 def blog(f):
     t = open(f, errors="ignore").read()
-    m, gen = blog_metrics(t)
+    m, det = blog_metrics(t)
     short = words(t) < BLOG_MIN_WORDS
     print(f"{f}: {words(t)} words" + ("  (under 1000 words: E14/E15 not applied)" if short else ""))
     flags = 0
+    notes = {
+        "E14 hedges": "no hedge anywhere: where you are really unsure, say so (probably, I think); leave confident claims alone",
+        "E15 first person": "no I/my/me: say what you did, measured or decided",
+        "E16 generic paragraphs %": "above human blog P90 33%",
+        "E17 triads / 1000w": "above human blog P90 3.8/1000w: break mechanical 'A, B, and C' three-item cadences",
+        "E18 length jumps >=10w %": "below human blog P10 34%: vary uniform 14-20 word sentences by pairing a short verdict with a longer mechanism sentence",
+        "E19 nominalizations / 1000w": "above human blog P90 36/1000w: rewrite abstract -tion/-ment/-ness/-ity nouns as concrete verbs",
+        "E20 unlinked subject switches %": "above human blog P90 36%: connect cold subject shifts with a relation word (but, so, while), anaphora (this, that), or shared topic word",
+    }
     for k, v in m.items():
         lo, hi = BLOG_TH[k]
-        bad = (lo is not None and v < lo and not short) or (hi is not None and v > hi)
+        is_floor = k in ("E14 hedges", "E15 first person")
+        bad = (lo is not None and v < lo and not (is_floor and short)) or (hi is not None and v > hi)
         flags += bad
-        note = {"E14 hedges": "no hedge anywhere: where you are really unsure, say so (probably, I think); leave confident claims alone",
-                "E15 first person": "no I/my/me: say what you did, measured or decided", "E16 generic paragraphs %": "above human blog P90 33%"}[k]
-        print(f"  {k}: {v:.0f}" + (f"  <- {note}" if bad else ""))
+        fmt = f"{v:.1f}" if "/" in k else f"{v:.0f}"
+        print(f"  {k}: {fmt}" + (f"  <- {notes[k]}" if bad else ""))
     if m["E16 generic paragraphs %"] > BLOG_TH["E16 generic paragraphs %"][1]:
-        print("  Paste test: could each paragraph below go unchanged into someone else's post on the topic? If yes, add what only the author has (numbers, events, sources, judgments) taken from the conversation, the source material or the user, never invented; if none exists, ask the user or cut the paragraph in your own draft:")
-        for i, p in gen[:8]:
+        print("  Paste test (E16): could each paragraph below go unchanged into someone else's post on the topic? Add author-specific facts/numbers/judgments from source material, or cut in your own draft:")
+        for i, p in det["gen"][:8]:
             print(f"    L{i} {p[:90]}")
+    if m["E17 triads / 1000w"] > BLOG_TH["E17 triads / 1000w"][1]:
+        print("  Triads (E17):", "; ".join(det["triads"][:8]))
+    if m["E18 length jumps >=10w %"] < BLOG_TH["E18 length jumps >=10w %"][0] and det["mono"]:
+        print("  Uniform-length runs (E18):")
+        for s in det["mono"][:5]:
+            print(f"    {s[:90]}")
+    if m["E19 nominalizations / 1000w"] > BLOG_TH["E19 nominalizations / 1000w"][1]:
+        from collections import Counter
+        top_noms = ", ".join(f"{w}({c})" for w, c in Counter(det["noms"]).most_common(8))
+        print(f"  Top nominalizations (E19): {top_noms}")
+    if m["E20 unlinked subject switches %"] > BLOG_TH["E20 unlinked subject switches %"][1]:
+        print("  Unlinked subject switches (E20):")
+        for a, b in det["bare"][:6]:
+            print(f"    {a[:45]} ... -> {b[:60]}")
+    print(f"  Summary: {flags}/7 blog checks flagged (human blog baseline: median 0, P90 1)")
     return 1 if flags else 0
 
 
@@ -145,6 +257,27 @@ def selftest():
     mg, mo = blog_metrics(gen)[0], blog_metrics(own)[0]
     if not (mg["E16 generic paragraphs %"] == 100 and mo["E16 generic paragraphs %"] == 0 and mg["E14 hedges"] == 0 and mo["E14 hedges"] > 0 and mo["E15 first person"] > 0):
         print("FAIL blog metrics", mg, mo)
+        bad += 1
+    slop_blog = "\n\n".join([
+        "Modern platform operationalization requires standardization, instrumentation, and synchronization across teams. "
+        "Database migration demands preparation, validation, and coordination before deployment. "
+        "Service reliability depends on observability, maintainability, and accountability in production. "
+        "Network isolation enforces authorization, authentication, and encryption for traffic."
+    ] * 4)
+    ms = blog_metrics(slop_blog)[0]
+    if not (ms["E17 triads / 1000w"] > 3.8 and ms["E18 length jumps >=10w %"] < 34.0
+            and ms["E19 nominalizations / 1000w"] > 36.0 and ms["E20 unlinked subject switches %"] > 36.0):
+        print("FAIL E17-E20 positive blog metrics", ms)
+        bad += 1
+    varied_blog = "\n\n".join([
+        "We broke prod.",
+        "Last Tuesday I pushed a forty-line cache patch to our billing worker without checking how connection pooling behaved when downstream TLS handshakes stalled under burst load, and within six minutes every queue backed up.",
+        "That outage taught me a simple rule.",
+        "Whenever you touch retry logic on a hot path, you probably want a hard timeout on the socket itself before you tune anything else in the worker pool."
+    ] * 4)
+    mv = blog_metrics(varied_blog)[0]
+    if mv["E17 triads / 1000w"] > 3.8 or mv["E18 length jumps >=10w %"] < 34.0 or mv["E19 nominalizations / 1000w"] > 36.0 or mv["E20 unlinked subject switches %"] > 36.0:
+        print("FAIL E17-E20 negative blog metrics", mv)
         bad += 1
     print("selftest", "OK" if not bad else f"{bad} failures")
     return bad
