@@ -265,6 +265,9 @@ MEDIAN = {"断链率%": 11.6, "线性推进%": 17.4, "连续推进%": 11.9, "段
 # 体裁 → 停用的范围。名家说理文靠推理和引述立论，数字少；让步只对说理文要求。
 GENRE_OFF = {"essay": ("题目词覆盖率%",), "blog": ("让步/千字",), "paper": ("让步/千字", "题目词覆盖率%"),
              "report": ("让步/千字", "题目词覆盖率%")}
+# 论文：2022 年及以前中文论文 244 篇拟合、62 篇留出，P10 5.2；博客的 8.5 会误报 40%，换成 5.2 后 6%。
+# 其余各项沿用上表，留出误报 0–11%（references/paper-corpus.md）。
+GENRE_RANGE = {"paper": {"关系标记/千字": (5.2, None, False, RANGE["关系标记/千字"][3])}}
 READ_ONLY = ("断链句", "无前提结论", "悬空转折", "强条件句", "先用后定义")   # 只列出来供人读，不计分。埋错实测里断链句清单多为误报
 
 
@@ -285,7 +288,7 @@ def report(M, H, genre, limit=12):
             v = M[n]
             flag = ""
             if n in RANGE and n not in GENRE_OFF.get(genre, ()):
-                lo, hi, is_hard, note = RANGE[n]
+                lo, hi, is_hard, note = GENRE_RANGE.get(genre, {}).get(n, RANGE[n])
                 small = M["_句数"] < 20
                 if (lo is not None and v < lo) or (hi is not None and v > hi):
                     is_hard = is_hard and not small

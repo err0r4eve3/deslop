@@ -1,0 +1,214 @@
+{
+ "version": "2027-01-01",
+ "human": "2022 年及以前的论文；拟合与留出按 sha1(编号) 8:2 切分",
+ "en": {
+  "lexicon": [
+   "enabl(?:e|es|ing)",
+   "highlight(?:s|ed|ing)?",
+   "underscor(?:e|es|ed|ing)",
+   "leverag(?:e|es|ed|ing)",
+   "comprehensive(?:ly)?",
+   "advancements?",
+   "foundational",
+   "offer(?:s|ing)",
+   "essential",
+   "enhanc(?:e|es|ed|ing)",
+   "utiliz(?:e|es|ing)",
+   "integrat(?:es|ing)",
+   "seamless(?:ly)?",
+   "crucial(?:ly)?",
+   "pivotal",
+   "notably",
+   "while (?:maintaining|preserving|ensuring|achieving|retaining)",
+   "superior",
+   "promising",
+   "reveal(?:s|ing)?",
+   "mitigat(?:e|es|ing)",
+   "scalab(?:le|ility)",
+   "these (?:findings|challenges|insights|limitations)",
+   "serv(?:es|ing) as",
+   "critical(?:ly)?",
+   "underexplored",
+   "paradigms?",
+   "landscape",
+   "showcas(?:e|es|ing)",
+   "intricate",
+   "meticulous(?:ly)?",
+   "fundamental(?:ly)?",
+   "systematic(?:ally)?",
+   "novel",
+   "significant(?:ly)?",
+   "effectively",
+   "consistently",
+   "inherent(?:ly)?",
+   "bridg(?:e|es|ing)",
+   "tailored",
+   "emerg(?:es|ed|ing)",
+   "unlock(?:s|ing)?",
+   "necessitat(?:e|es|ing)",
+   "hinder(?:s|ed|ing)?",
+   "alongside",
+   "broader",
+   "remarkabl[ey]",
+   "in-depth",
+   "versatile",
+   "exhibit(?:s|ing)?",
+   "diverse",
+   "rigorous(?:ly)?"
+  ],
+  "verbs": [
+   "enabling",
+   "achieving",
+   "making",
+   "providing",
+   "leading",
+   "allowing",
+   "demonstrating",
+   "offering",
+   "limiting",
+   "resulting",
+   "showing",
+   "ensuring",
+   "reducing",
+   "highlighting",
+   "suggesting",
+   "improving",
+   "indicating",
+   "establishing",
+   "supporting",
+   "posing",
+   "introducing",
+   "showcasing",
+   "revealing",
+   "reflecting",
+   "addressing",
+   "outperforming",
+   "creating",
+   "leveraging",
+   "producing",
+   "maintaining",
+   "surpassing",
+   "mitigating",
+   "emphasizing",
+   "yielding",
+   "confirming",
+   "capturing",
+   "underscoring",
+   "facilitating",
+   "hindering",
+   "enhancing",
+   "fostering",
+   "preserving",
+   "raising",
+   "motivating",
+   "necessitating",
+   "paving"
+  ]
+ },
+ "rules": {
+  "zh.frames": {
+   "mu_per_1000": 0.705,
+   "r": 2.96,
+   "n_calib": 246,
+   "alpha": 0.05,
+   "min_hits": 4,
+   "min_kinds": 3,
+   "min_len": 500,
+   "holdout": {
+    "n": 63,
+    "rate": 6.3,
+    "ci": [
+     2.5,
+     15.2
+    ]
+   }
+  },
+  "en.tail": {
+   "mu_per_1000": 0.69,
+   "r": 1.92,
+   "n_calib": 5249,
+   "alpha": 0.1,
+   "min_hits": 2,
+   "min_len": 250,
+   "holdout": {
+    "n": 1292,
+    "rate": 4.9,
+    "ci": [
+     3.8,
+     6.2
+    ]
+   }
+  },
+  "en.lexicon": {
+   "mu_per_1000": 5.471,
+   "r": 3.39,
+   "n_calib": 5249,
+   "alpha": 0.05,
+   "min_hits": 4,
+   "min_len": 250,
+   "holdout": {
+    "n": 1292,
+    "rate": 3.6,
+    "ci": [
+     2.7,
+     4.8
+    ]
+   }
+  },
+  "en.triad": {
+   "mu_per_1000": 2.381,
+   "r": 2.4,
+   "n_calib": 5249,
+   "alpha": 0.05,
+   "min_hits": 3,
+   "min_len": 250,
+   "holdout": {
+    "n": 1292,
+    "rate": 3.0,
+    "ci": [
+     2.2,
+     4.1
+    ]
+   }
+  }
+ },
+ "zh_density": {
+  "翻案腔": {
+   "hi": 0.01,
+   "mu": 0.02,
+   "r": 0.29
+  },
+  "否定陈述": {
+   "hi": 0.25,
+   "mu": 0.084,
+   "r": 0.7
+  },
+  "顿号罗列": {
+   "hi": 4.4,
+   "mu": 1.745,
+   "r": 1.86
+  },
+  "分号": {
+   "hi": 5.5,
+   "mu": 1.915,
+   "r": 1.5
+  },
+  "模糊限制语": {
+   "hi": 2.88,
+   "mu": 1.225,
+   "r": 2.45
+  },
+  "句首然而等": {
+   "hi": 2.14,
+   "mu": 0.549,
+   "r": 1.92
+  },
+  "标签冒号": {
+   "hi": 0.99,
+   "mu": 0.344,
+   "r": 0.59
+  }
+ },
+ "zh_density_n": 258,
+ "zh_sent_cv_lo": 0.43
+}

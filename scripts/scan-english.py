@@ -5,6 +5,7 @@
   python3 -I scan-english.py --density file1.txt file2.txt ...   # 每千词命中数
   python3 -I scan-english.py --show N file.txt                   # 每条规则打印前 N 个命中供抽样
   python3 -I scan-english.py --blog file.md ...                  # 英文博客：E14–E20（对冲、第一人称、泛泛段、三联并列、句长节奏、名词化、裸换主语）
+  python3 -I scan-english.py --paper file.tex ...                # 英文论文摘要加引言：E21–E23（句尾分词、标记词密度、三联并列）
 
 规则与 references/english.md 的规则（E1–E13；脚本内键名沿用蒸馏时的编号）对应。所有正则只定位字面形态，不判断语义。
 改规则前先 --show 20 抽样看命中，再看频率。
@@ -326,6 +327,13 @@ def _cli():
         density(a[1:])
     elif a[:1] == ["--blog"]:
         return max([blog(f) for f in a[1:]] or [2])
+    elif a[:1] == ["--paper"]:
+        import importlib.util  # 按路径加载，python3 -I 下也能找到
+        from pathlib import Path
+        spec = importlib.util.spec_from_file_location("paper", Path(__file__).resolve().parent / "paper.py")
+        paper = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(paper)  # 论文前部的 E21–E23，阈值在 data/paper_baselines.json
+        return max([paper.report(paper.load(f)) for f in a[1:]] or [2])
     elif a[:1] == ["--show"]:
         show(int(a[1]), a[2])
     else:
@@ -339,7 +347,7 @@ def _guard(fn):
     except (IndexError, FileNotFoundError, IsADirectoryError, PermissionError) as e:
         name = getattr(e, "filename", None)
         print(("找不到或读不了文件：" + str(name)) if name else "缺少参数", file=sys.stderr)
-        print("用法：python3 scan-english.py --density <文件…> | --show <条数> <文件> | --blog <文件…>", file=sys.stderr)
+        print("用法：python3 scan-english.py --density <文件…> | --show <条数> <文件> | --blog <文件…> | --paper <文件…>", file=sys.stderr)
         return 2
 
 

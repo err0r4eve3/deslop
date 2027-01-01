@@ -14,6 +14,7 @@ Locate hits with the script, then read each hit before you change it. The script
 python3 ~/.claude/skills/deslop/scripts/scan-english.py --density paper.txt
 python3 ~/.claude/skills/deslop/scripts/scan-english.py --show 20 paper.txt
 python3 ~/.claude/skills/deslop/scripts/scan-english.py --blog post.md      # E14–E20, blog posts only
+python3 ~/.claude/skills/deslop/scripts/scan-english.py --paper main.tex     # E21–E23, abstract plus introduction of a paper
 ```
 
 ## What the evidence is
@@ -209,6 +210,18 @@ Measured on 2026-12-29 across 88 human English blog posts (172 thousand-word win
 - **E20. Unlinked subject switches.** Trigger: 8 or more intra-paragraph sentence transitions, and over 36% of non-initial sentences start with a new noun phrase that has no initial connective or preposition (*but, so, while, in, when*), no anaphoric pronoun or demonstrative (*it, this, that, they, we, I, such*), and no content-word overlap in its first five words with the preceding sentence (Centering Theory, Grosz et al. 1995; direct English counterpart of Chinese `clause.py`). Fix: where a real contrast, cause, or concession holds, write the short link (*but, so, while*) or anchor the subject with *this/that* or a shared topic word; leave genuine apposition or examples alone. Whole posts: human 6 of 88 (7%, 1000w windows 14%), Claude 7 of 9 (AUC 0.96), Codex 10 of 10 (AUC 0.99).
 
 Across all seven blog checks (E14–E20), human blog posts have a median of 0 flags and P90 of 1 flag (only 8 of 88 posts, 9.1%, trigger 2 or more), compared with a median of 3 flags on Claude blogs (7 of 9 ≥2) and 5 flags on Codex blogs (10 of 10 ≥4).
+
+### E21–E23. Paper front-matter checks
+
+Measured on 2027-01-01 on the abstract plus introduction of 6,541 human texts from 2022 or earlier (5,249 to fit, 1,292 held out; 5,041 papers plus 1,500 blocks of arXiv introduction paragraphs). Run `scan-english.py --paper <file>`; numbers and limits are in paper-corpus.md. A rule fires only when the count is improbable for a human paper of the same length, so read the listed hits and fix the empty ones; single uses stay.
+
+- **E21. Result participle at the sentence end** (`…, enabling / highlighting / ensuring / achieving …`). Held-out human papers 4.9%, held-out 2024–2026 conference papers 50%. Fix: give the consequence its own clause with a subject and a finite verb, or delete it when no result supports it. This widens E6 for papers.
+- **E22. Marker-word density** (52 word families, among them enhance, leverage, comprehensive, crucial, underscore, seamless, scalable, "these findings"). Held-out human papers 3.6%, held-out 2024–2026 conference papers 50%, current Claude drafts 0%. Fix: use the plain verb or the measured fact. Keep technical uses such as "scalable" next to a scaling result.
+- **E23. Triad overload in a paper** (`A, B, and C`). Held-out human papers 3.0%, Claude drafts 34–50%. Fix: keep the items the paper returns to; name one or two, or give the full list once.
+
+> ❌ We add a cache, enabling faster, cheaper, and more reliable inference.
+>
+> ✅ We add a cache. It cuts median latency from 80 ms to 31 ms. (made-up example)
 
 Rules E7, E8, E10 and E12 delete phrases. They are allowed to, because the phrases carry no claim, fact or hedge. After such a deletion every claim of the original is still present.
 

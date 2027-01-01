@@ -70,11 +70,11 @@
 
 ## 逻辑指标
 
-`scripts/logic.py` 的范围取人写博客 102 篇的 P10 或 P90，用打乱测试筛掉量不出差别的指标。分组中位、有效性和结论在 [logic.md](logic.md)；完整分布在 `skill-distill-2026-11-13/distill/logic-calibration.txt`。
+`scripts/logic.py` 的范围取人写博客 102 篇的 P10 或 P90，用打乱测试筛掉量不出差别的指标。分组中位、有效性和结论在 [logic.md](logic.md)；完整分布在 作者本地研究目录（未公开）。
 
 ## 深入浅出指标
 
-`scripts/explain.py` 的范围取 36 篇讲解类正例的 P25 或 P90。分组中位和区分度在 [explain.md](explain.md)；完整分布在 `skill-distill-2026-11-13/distill/explain-calibration.txt`。
+`scripts/explain.py` 的范围取 36 篇讲解类正例的 P25 或 P90。分组中位和区分度在 [explain.md](explain.md)；完整分布在 作者本地研究目录（未公开）。
 
 ## 句首关系词（2026-11-24）
 

@@ -6,8 +6,10 @@
         自动修正确定性的问题（删起手式、提示语、免责括注、路标句、客服收尾等）。默认只打印差异。
     python3 deslop.py card   <文件> [--genre ...] > card.txt
         把剩余命中做成逐句任务卡：编号、原句、一行指令。交给 Haiku 级模型，只要它回“编号<TAB>新句”。
-    python3 deslop.py apply  <文件> <回答文件> [--write]
-        合并回答。每句先过代码验收（数字、专名、限定词都在，命中已消除，长度没有暴涨），不合格的保留原句。
+    python3 deslop.py apply  <文件> <回答文件> [--accept 3,7|none] [--write]
+        合并回答。改写只用了规则声明的编辑才自动采纳（contract.py）；动了数字、否定、情态、数量范围、因果的拒绝；
+        代码证明不了的列为“待复核”并保留原句。主模型对照原句读过、确认原意没变，再用 --accept 编号 采纳。
+        有待复核而没给 --accept 时不写回（退出码 3），因为写回后编号会变。
     python3 deslop.py --selftest
 
 设计原则：规则能写成正则的全部由代码执行；模型只做“改写这一句”的小任务，改完由代码验收。
@@ -32,6 +34,8 @@ def _load(name, fn):
 
 scan = _load("scan", "scan.py")
 clause = _load("clause", "clause.py")
+contract = _load("contract", "contract.py")
+paper = _load("paper", "paper.py")
 HAN = re.compile(r"[一-鿿]")
 SENT = re.compile(r"[^。！？!?\n]+[。！？!?]*[”’」）)]*")
 HEDGE = re.compile(r"可能|也许|或许|大概|大约|似乎|恐怕|未必|通常|往往|一般|多半|据说|约|左右|近")
@@ -50,8 +54,15 @@ HARD_CODES = {"D1", "D2", "D3", "D4", "D5", "D8", "D11", "D13", "R1", "R5", "R7"
 HARD_NAMES = ("R10 复述句", "R10 双层引导", "R10 冗余引导", "R10 话题壳", "R10 当")
 
 
-def is_hard(name):
+# 论文体裁降为提示的硬性规则：2022 年及以前的人写中文论文里，全文触发率超过 10%（references/paper-corpus.md）。
+# 命中照样列出、照样进任务卡，只是不算硬性。R1、R22 同样超过 10%，按用户的写作约定保留硬性。
+PAPER_SOFT = {"W1", "W4", "R5", "R10"}
+
+
+def is_hard(name, genre=None):
     """按规则编号精确判断，避免 D1 把 D10 也算进去。"""
+    if genre == "paper" and name.split()[0] in PAPER_SOFT:
+        return False
     return name.split()[0] in HARD_CODES or name.startswith(HARD_NAMES)
 
 
@@ -117,7 +128,7 @@ def instr(name):
 
 def is_prose(line):
     s = line.strip()
-    return bool(s) and not s.startswith(("#", "|", "```", ">", "!", "---", "\\")) and len(HAN.findall(s)) >= 4
+    return bool(s) and not s.startswith(("#", "|", "```", ">", "!", "<!--", "---", "\\")) and len(HAN.findall(s)) >= 4
 
 
 LISTLINE = re.compile(r"^\s*(?:[-*•]|\d+[.、)])\s")
@@ -162,8 +173,13 @@ def iter_sentences(text):
         pos += len(line) + 1
 
 
+QUOTE = re.compile(r"“[^”\n]{0,80}”|「[^」\n]{0,80}」|`[^`\n]*`")
+
+
 def hits_of(sent, off=(), in_list=False):
     out = []
+    # 引号和行内代码里的字是引文或举例，换成等长占位符再查（slop-guard 同口径）；R17、R22、R24 看原句
+    shown = QUOTE.sub(lambda m: m.group()[0] + "▢" * (len(m.group()) - 2) + m.group()[-1], sent)
     has_r24 = not in_list and not any("R24".startswith(p) or p.startswith("R24") for p in off) and scan.colon_enum(sent)
     if has_r24:
         out.append("R24 正文冒号列举")
@@ -176,7 +192,8 @@ def hits_of(sent, off=(), in_list=False):
             continue
         if name.startswith(("D6", "D7", "D12", "R5 空转句", "P16 判断句副标题")):
             continue
-        if rx.search(sent):
+        # 自造词、行话、直译词加了引号照样要查；其余规则不查引文
+        if rx.search(sent if name.startswith(("W6", "W8", "W9", "T1")) else shown):
             if name in scan.NEED_NO_NUM and re.search(r"\d", sent):
                 continue
             if name.startswith("R2") and sent.lstrip().startswith(("-", "*")):
@@ -321,6 +338,20 @@ GENRE_BASE = {"blog": {"句首关系词": (5.7, None), "句首因此所以": (No
                        "句首裸换主语": (None, clause.TH_SENT), "逗号后裸换主语": (None, clause.TH_COMMA), "重连接语": (None, clause.TH_HEAVY)}}
 
 
+# 论文体裁：上限、句长起伏下限和负二项参数取自 data/paper_baselines.json（2022 年及以前的中文论文，见 references/paper-corpus.md）。
+# “了、就、这/那”的下限和段长上限是博客口径：套到人写论文上，误报分别为 49%、93%、91%、80%，对论文停用。
+def _paper_tables():
+    b = paper.baselines()
+    use = ("顿号罗列", "分号", "模糊限制语", "句首然而等", "标签冒号")
+    ranges = {k: (None, b["zh_density"][k]["hi"]) for k in use}
+    ranges.update({k: (None, None) for k in ("了", "就", "这/那", "段长中位")})
+    ranges["句长CV"] = (b["zh_sent_cv_lo"], None)
+    return ranges, {k: (b["zh_density"][k]["mu"], b["zh_density"][k]["r"]) for k in use}
+
+
+GENRE_BASE["paper"], _PAPER_NB2 = _paper_tables()
+
+
 # 衔接：logic.py 的 6 项指标里劣于人写博客中位的项数。≥5 项时提醒逐段连读。
 # 校准（2026-11-27，skill-distill-2026-11-13 语料）：人写博客 98 篇 20%、名家说理 32%、Claude 带规则稿 72%、GPT 稿 45%。
 # 来由：用户说“连词都被省略了，句子之间不连贯”的那版稿件 6/6，单看各项 P10 一项都没越线。
@@ -380,11 +411,11 @@ def prop_tail(k, numer, denom):
     return p < NB2_ALPHA, f"{numer}/{denom} 处，同规模人写期望 {mu:.1f}，P(≥{numer})={p:.2f}"
 
 
-def length_tail(k, v, n, upper):
+def length_tail(k, v, n, upper, genre=None):
     """返回 (是否仍越线, 说明)。v 是每千字密度，n 是汉字数。"""
     if k not in NB2:
         return True, ""
-    rate, r = NB2[k]
+    rate, r = _PAPER_NB2.get(k, NB2[k]) if genre == "paper" else NB2[k]
     mu, x = rate * n / 1000, round(v * n / 1000)
     if upper:
         p = 1 - nb2_cdf(x - 1, mu, r)
@@ -420,11 +451,11 @@ def deviations(text, genre):
         lo, hi = GENRE_BASE.get(genre, {}).get(k, BASE.get(k, (None, None)))
         flag, note = "", ""
         if hi is not None and v > hi:
-            ok, note = prop_tail(k, *prop_counts[k]) if k in prop_counts else length_tail(k, v, n, True)
+            ok, note = prop_tail(k, *prop_counts[k]) if k in prop_counts else length_tail(k, v, n, True, genre)
             flag = f"← 高于人写 P90 {hi}" if ok else ""
             note = note if ok else f"（超 P90，按长度未越线：{note}）"
         if lo is not None and v < lo and n >= 800:
-            ok, note = length_tail(k, v, n, False)
+            ok, note = length_tail(k, v, n, False, genre)
             flag = f"← 低于人写 P10 {lo}" if ok else ""
             note = note if ok else f"（低于 P10，按长度未越线：{note}）"
         out.append((k, v, flag, note if flag or note.startswith("（") else ""))
@@ -454,32 +485,8 @@ def cohesion(text):
 # 只处理“半角稿”：中文旁的半角逗号多于全角逗号时才动，全角稿原样返回。
 # 行内代码、网址、文件名、缩写、小数不动：点号左边是中文或右括号引号时才算句号；左边是英文数字时，右边必须是中文。
 # 替换一对一，字符位置不变。
-_CJK = "\u4e00-\u9fff"
-_PROTECT = re.compile(r"`[^`\n]*`|https?://[A-Za-z0-9._~:/?#@$&'*+=%-]+|\]\([^)\s]*\)")
-_HALF = [
-    (re.compile(r"(?<=[" + _CJK + r"”）)」])\.(?=\s|$|[" + _CJK + r"“（(「*])"), "。"),
-    (re.compile(r"(?<=[A-Za-z0-9_])\.(?=[" + _CJK + r"])"), "。"),
-    (re.compile(r"(?<=[" + _CJK + r"”）)」]),|,(?=[" + _CJK + r"“])"), "，"),
-]
-for _a, _b in ((";", "；"), ("?", "？"), ("!", "！")):
-    _HALF.append((re.compile(r"(?<=[" + _CJK + r"”）)」])" + re.escape(_a) + r"|" + re.escape(_a) + r"(?=[" + _CJK + r"])"), _b))
-
-
-def normalize_punct(text):
-    half = len(re.findall(r"(?<=[" + _CJK + r"]),|,(?=[" + _CJK + r"])", text))
-    if half <= text.count("，"):
-        return text
-    out, last = [], 0
-    for m in _PROTECT.finditer(text):
-        out.append(_norm_seg(text[last:m.start()])); out.append(m.group()); last = m.end()
-    out.append(_norm_seg(text[last:]))
-    return "".join(out)
-
-
-def _norm_seg(seg):
-    for pat, rep in _HALF:
-        seg = pat.sub(rep, seg)
-    return seg
+# 半角标点归一与 paper.py 共用一份
+normalize_punct = paper.normalize_punct
 
 
 # 衔接判定：三项里有两项越线就判失败（check 返回 1，slop-guard 拦截）。
@@ -501,7 +508,7 @@ def cohesion_verdict(text):
     return why if len(why) >= 2 else []
 
 
-def cmd_check(text, genre):
+def cmd_check(text, genre, path=None):
     text = normalize_punct(text)
     off = GENRE_OFF.get(genre, [])
     rows, hard = [], 0
@@ -509,14 +516,14 @@ def cmd_check(text, genre):
     for ln, a, b, s in iter_sentences(text):
         hs = hits_of(s, off, bool(LISTLINE.match(lines[ln - 1])))
         if hs:
-            h = [x for x in hs if is_hard(x)]
+            h = [x for x in hs if is_hard(x, genre)]
             hard += bool(h)
             rows.append((ln, s, hs, bool(h)))
     for ln, _, _, hline in comma_headings(text, off):
         hard += 1
         rows.append((ln, hline, ["R23 逗号分句小标题"], True))
     for ln, hline, hs in heading_hits(text, off):
-        h = [x for x in hs if is_hard(x)]
+        h = [x for x in hs if is_hard(x, genre)]
         hard += bool(h)
         rows.append((ln, hline, hs, bool(h)))
     rows.sort(key=lambda r: r[0])
@@ -547,6 +554,10 @@ def cmd_check(text, genre):
         if flag:
             flagged_keys.add(k)
         print(f"  {k}: {v:.2f} {flag} {note}".rstrip())
+    if genre == "paper":
+        print("\n## 论文前部套句（R26）")
+        front_over = paper.report(paper.load(path) if path else paper.strip_md(text))
+        dev += front_over == 1   # 3 是正文太短、没有判定
     if genre == "blog":
         for ln, s in ordinal_prose(text)[:8] if len(ordinal_prose(text)) >= 2 else []:
             print(f"    L{ln} {s}  → 把枚举写进句子，或改成列表")
@@ -589,39 +600,45 @@ for _k in ("R4", "R8", "R10", "D9", "W3", "W5", "W6", "W8", "T1"):
     SOFT[_k] = "__always__"
 
 # ---- 确定性修正 ----
+W2_HOPE = r"(?:我)?希望(?:[^，。！？：；\n\d]{0,10}?)(?:对|能对|够对)(?:你|您|大家)(?:能)?有(?:所)?帮助"
 FIXES = [
-    ("R9 起手式", r"(?:说白了|说穿了|先说结论)[，：:,]?\s*", ""),
-    ("R5 提示语", r"(?:一句话(?:总结|说|概括)|简单(?:来)?说|总结一下|核心(?:是|在于)|关键(?:是|在于)|本质上|换句话说|也就是说)[：:]\s*", ""),
+    ("R9 起手式", contract.AT + contract.PREFIX["R9"] + r"\s*", ""),
+    ("R5 提示语", contract.AT + contract.PREFIX["R5"] + r"\s*", ""),
     ("D3 免责括注", scan.LINE_RULES["D3 免责括注"], ""),
-    ("W1 路标句", r"(?:值得注意的是|需要指出的是|需要注意的是|不难看出|不难发现|毋庸置疑|众所周知|综上所述|总而言之|总的来说|归根结底)[，,：:]?\s*", ""),
-    ("W7 口头引导", r"(?:说实话|坦率地说|不得不说|可以说)[，,]\s*", ""),
-    ("R10 冗余引导", r"(?:最终得到|可以看出，|不难发现，?)", ""),
-    ("W2 客服收尾", r"[^。！？\n]*(?:希望(?:这|以上|本文)?[^，。\n]{0,8}对(?:你|您|大家)有(?:所)?帮助|如果(?:你|您)(?:愿意|需要|想)[^。\n]{0,24}(?:我可以|可以继续|随时)|要不要我)[^。！？\n]*[。！？]?", ""),
+    ("W1 路标句", contract.AT + contract.PREFIX["W1"] + r"\s*", ""),
+    ("W7 口头引导", contract.AT + contract.PREFIX["W7"] + r"\s*", ""),
+    ("R10 冗余引导", contract.AT + contract.PREFIX["R10 冗余引导"] + r"\s*", ""),
+    # 只删“希望……有帮助”这一个分句；同句前面的内容保留。其余客服式收尾交给任务卡
+    ("W2 客服收尾", r"(?:(?<=^)|(?<=[。！？\n]))\s*" + W2_HOPE + r"[。！!~～]*(?=\s*(?:$|[^\s，。！？：；、,:;]))", ""),
+    ("W2 客服收尾", r"[，,]\s*" + W2_HOPE + r"(?=[。！？!?]|$)", ""),
     ("E10 聊天残留", r"(?m)^(?:Certainly!|Sure!|好的[，！,!]|当然[，！,!])[^\n]{0,40}(?:以下是|下面是|here(?:'s| is))[^\n]*\n", ""),
 ]
 
 
 def cmd_fix(text):
-    log = []
-    out_lines = []
-    in_code = False
+    """确定性修正。代码块、表格、引用、引号和行内代码不动；整行被删空时连同一个相邻空行去掉，其余空行保持原样。"""
+    log, out, in_code = [], [], False
     for line in text.split("\n"):
-        if line.strip().startswith("```"):
+        fence = line.strip().startswith("```")
+        if fence:
             in_code = not in_code
         new = line
-        if not in_code and not line.strip().startswith(("|", ">", "```")):
-            for name, pat, rep in FIXES:
-                n2 = re.sub(pat, rep, new)
-                if n2 != new:
-                    log.append((name, new.strip()[:60]))
-                    new = n2
-        out_lines.append(new)
-    out = "\n".join(out_lines)
-    out = re.sub(r"\n{3,}", "\n\n", out)
-    return out, log
+        if not fence and not in_code and not line.strip().startswith(("|", ">", "#")):
+            while True:  # 删掉一层引导语后可能露出下一层；每轮严格变短，必停机
+                nxt, names = contract.apply_fixes(new, FIXES)
+                if not names:
+                    break
+                log += [(n, line.strip()[:60]) for n in names]
+                new = nxt
+        if new != line and not new.strip():
+            if out and not out[-1].strip():
+                out.pop()
+            continue
+        out.append(new)
+    return "\n".join(out), log
 
 
-def cmd_card(text, genre, limit=80):
+def cmd_card(text, genre, limit=None):
     off = GENRE_OFF.get(genre, [])
     d = density(text)
     hi_of = lambda k: GENRE_BASE.get(genre, {}).get(k, BASE.get(k, (None, None)))[1]
@@ -660,13 +677,34 @@ def cmd_card(text, genre, limit=80):
     return "\n".join(lines) + "\n", items[:limit]
 
 
+DELETABLE = ("D1 ", "D2", "D8", "W2", "W10", "P16 说教句")
+
+
+def hit_spans(sent, hs):
+    """可整句删除的规则（声明、限定、收尾、预告、说教）在句中的命中位置。其他规则的命中不能作为删除依据。"""
+    return [m.span() for name, rx in scan.RULES.items() if name in hs and name.startswith(DELETABLE) for m in rx.finditer(sent)]
+
+
 def verify(old, new, hs):
-    """代码验收一处改写。返回 (是否通过, 原因)。"""
+    """代码验收一处改写。返回 (是否通过, 原因)。原因以“待复核”开头表示代码证明不了，主模型读过才能采纳。"""
+    ok, why = screen(old, new, hs)
+    if not ok or new == "删除":
+        return ok, why
+    flagged = [c for k, c in clause.flag(old, "") if k == "逗号后"] if any(h.startswith("C2") for h in hs) else []
+    verdict, why = contract.judge(old, new, hs, flagged)
+    return verdict == "通过", why
+
+
+def screen(old, new, hs):
+    """初筛：明显不合格的改写直接拒绝。返回 (是否放行, 原因)。"""
     if new in ("保留", old.strip()):
         return False, "保留"
     if new == "删除":
-        ok = any(h.startswith(("D1", "D2", "D8", "W2", "W10", "P16 说教句")) for h in hs) and not re.search(r"\d", old)
-        return ok, "删除" if ok else "不允许删除"
+        ok = any((h + " ").startswith(DELETABLE) for h in hs) 
+        if not ok:
+            return False, "不允许删除"
+        ok = contract.removable(old, hit_spans(old, hs))
+        return ok, "删除" if ok else "待复核：句子里还有命中规则以外的内容"
     is_head = any(h.startswith("R23") for h in hs)
     if is_head:
         m_old, m_new = re.match(r"^(#{2,4}\s+)", old.strip()), re.match(r"^(#{2,4}\s+)", new.strip())
@@ -696,8 +734,8 @@ def verify(old, new, hs):
     # 内容保留：原句的二字组至少保留一定比例（标题压缩分句虚词时放宽到 0.35，引号摘除不拒）
     grams = lambda s: {s[i:i + 2] for i in range(len(s) - 1) if HAN.match(s[i]) and HAN.match(s[i + 1])}
     go, gn = grams(re.sub(re.escape(neg), "", old) if neg else old), grams(new)
-    min_ov = 0.25 if is_head else (0.45 if any(h.startswith("W10") for h in hs) else 0.6)
-    if go and len(go & gn) / len(go) < min_ov:
+    # 只挡答非所问；改动大但沾边的由 contract.judge 判，证明不了就进待复核
+    if go and len(go & gn) / len(go) < 0.25:
         return False, "改动太大"
     if not any(h.startswith(("R22", "R23")) for h in hs):
         for q in re.findall(r"[“「]([^”」]{2,20})[”」]", old):
@@ -731,7 +769,7 @@ def verify(old, new, hs):
     return True, "通过"
 
 
-def cmd_apply(text, answer, genre):
+def cmd_apply(text, answer, genre, accept=()):
     _, items = cmd_card(text, genre)
     ans = {}
     for line in answer.split("\n"):
@@ -746,8 +784,11 @@ def cmd_apply(text, answer, genre):
             out.append(s); log.append((i, "无回答", s.strip()[:40]))
         else:
             ok, why = verify(s.strip(), new, hs)
+            if not ok and why.startswith("待复核") and i in accept:
+                ok = True
             if not ok:
-                out.append(s); log.append((i, why, s.strip()[:40]))
+                out.append(s)
+                log.append((i, why, f"{s.strip()}\n\t→ {new}" if why.startswith("待复核") else s.strip()[:40]))
             elif new == "删除":
                 log.append((i, "已删除", s.strip()[:40]))
             else:
@@ -755,7 +796,10 @@ def cmd_apply(text, answer, genre):
                 out.append(lead + new); log.append((i, "已改", new[:40]))
         last = b
     out.append(text[last:])
-    return re.sub(r"\n{3,}", "\n\n", "".join(out)), log
+    merged = "".join(out)
+    if any(w == "已删除" for _, w, _ in log):  # 只有删过句子才收拢空行，代码块里的空行不动
+        merged = "".join(p if k % 2 else re.sub(r"\n{3,}", "\n\n", p) for k, p in enumerate(re.split(r"(```.*?```)", merged, flags=re.S)))
+    return merged, log
 
 
 def selftest():
@@ -869,8 +913,8 @@ def selftest():
     t_r23 = "### 评测有漏洞，模型学会“钻空子”\n\n正文写了一句完整的话。\n\n### 换一张显卡，原来的经验反着生效\n"
     if len(comma_headings(t_r23, GENRE_OFF["blog"])) != 2 or comma_headings(t_r23, GENRE_OFF["paper"]):
         print("R23 逗号小标题体裁或计数不符"); bad += 1
-    if not verify("### 评测有漏洞，模型学会“钻空子”", "### 评测漏洞与模型作弊", ["R23 逗号分句小标题"])[0]:
-        print("R23 标题改写验收被拒"); bad += 1
+    if not verify("### 评测有漏洞，模型学会“钻空子”", "### 评测漏洞与模型作弊", ["R23 逗号分句小标题"])[1].startswith("待复核"):
+        print("R23 标题改写应当进待复核"); bad += 1
     if verify("### 评测有漏洞，模型学会“钻空子”", "### 评测有漏洞，模型仍作弊", ["R23 逗号分句小标题"])[0]:
         print("R23 放过了仍带逗号的小标题"); bad += 1
     s_r24 = "框架接管了三块以外的底层工作：测时、防作弊、显卡锁和经验沉淀。"
@@ -892,6 +936,8 @@ def selftest():
         bad += 1
     if clause.selftest():
         bad += 1
+    if contract.selftest():
+        bad += 1
     if cmd_check.__call__ is None:
         bad += 1
     print("selftest OK" if not bad else f"selftest FAILED {bad}")
@@ -912,9 +958,12 @@ def main():
             print(f"未知体裁 {genre}。可选：{'|'.join(GENRE_OFF)}", file=sys.stderr); return 2
     if "--write" in a:
         write = True; a.remove("--write")
-    path = Path(a[0]); text = path.read_text(errors="replace")
+    accept, reviewed = set(), "--accept" in a
+    if "--accept" in a:
+        i = a.index("--accept"); accept = {int(x) for x in re.findall(r"\d+", a[i + 1])}; a = a[:i] + a[i + 2:]
+    path = Path(a[0]); text = paper.read_text(path) if (cmd, genre) == ("check", "paper") else path.read_text(errors="replace")
     if cmd == "check":
-        return cmd_check(text, genre)
+        return cmd_check(text, genre, path)
     if cmd == "fix":
         out, log = cmd_fix(text)
         for name, ctx in log:
@@ -928,11 +977,17 @@ def main():
         card, items = cmd_card(text, genre)
         print(card, end=""); print(f"{len(items)} 条", file=sys.stderr); return 0
     if cmd == "apply":
-        out, log = cmd_apply(text, Path(a[1]).read_text(errors="replace"), genre)
+        out, log = cmd_apply(text, Path(a[1]).read_text(errors="replace"), genre, accept)
         n_ok = sum(1 for _, w, _ in log if w in ("已改", "已删除"))
         for i, why, ctx in log:
             print(f"{i}\t{why}\t{ctx}", file=sys.stderr)
         print(f"采纳 {n_ok}/{len(log)}", file=sys.stderr)
+        rev = [i for i, w, _ in log if w.startswith("待复核")]
+        if rev:
+            print(f"待复核 {len(rev)} 条（已保留原句）：逐条对照原句读，只把原意没变的编号写进 --accept", file=sys.stderr)
+        if write and rev and not reviewed:
+            print("没有写回：写回后编号会变。先处理待复核，再带 --accept 编号 或 --accept none 重跑", file=sys.stderr)
+            return 3
         if write:
             path.write_text(out)
         else:

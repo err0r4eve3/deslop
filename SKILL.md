@@ -26,6 +26,7 @@ description: 用户自有的去 slop 技能（“去 slop”“去 AI 味”“�
 | 教程、科普、分享文、讲稿要“深入浅出”；用户说“太硬”“看不懂”“说人话” | [references/explain.md](references/explain.md) | `explain.py` |
 | 小说、叙事散文，或写说理文、案例段 | [references/literary.md](references/literary.md) | — |
 | 要查某个阈值的出处和多模型实测 | [references/data.md](references/data.md) | — |
+| 论文的摘要和引言（中英文） | [references/paper-corpus.md](references/paper-corpus.md)（阈值出处与误报率） | 中文 `deslop.py check --genre paper`；英文 `scan-english.py --paper` |
 
 替用户写个人社交长文（X Article、分享文、公众号个人号）时，除 genres.md“个人社交长文”一节外，按下面各条写（来自用户的精改 diff 和纠正）：
 - 细节只留读者能用的（规则 21，`check --genre blog` 报“工作细节”）：函数名最多留一处作例子；文件:行号、提交号、tag、路径、测试计数、健康检查、仓库或实验组代号全部删掉，验证过程写成一句它带来的结果：“测试全部通过、导出逐字节一致、服务正常”这种验证清单写成“改完对外行为没变”。
@@ -86,8 +87,10 @@ description: 用户自有的去 slop 技能（“去 slop”“去 AI 味”“�
 | 22 | 引号包分句 | 非引语引号包 ≥6 字分句或并列口号，摘掉引号把动作写实进句子（禁改空转起段） |
 | 23 | 逗号分句小标题 | 博客二级至四级标题用逗号拼两分句且 ≥2 处，改成简短名词短语 |
 | 24 | 正文冒号列举与路线图预告 | 博客正文无总说冒号挂顿号并列超 0.6/千字改用“如/包括”或动词；删开场路线图预告句（W10） |
+| 26 | 论文引言套句 | 摘要和引言里“鉴于此”“相对不足”“提供参考”这类句框堆叠，换成本文的具体内容 |
 | E1–E13 | 英文 | 强信号词、弱信号词聚集、negative parallelism、句尾分词、套话、破折号密度 |
 | E14–E20 | 英文博客 | 零对冲、零第一人称、泛泛段、三联并列过密、句长无起伏、派生名词化过密、无回指裸换主语（`scan-english.py --blog`） |
+| E21–E23 | 英文论文 | 句尾结果分词、标记词密度、三联并列（`scan-english.py --paper`） |
 
 规则 12–16 和 18 是作者偏好规则，对这位用户的稿件默认启用。给别人改稿时先问是否启用。
 
@@ -191,7 +194,7 @@ python3 $D check <文件> --genre blog                               # 复查
 - 新的纠正先记进对应文件的纠正记录，出现两次再升为规则。
 - 改 SKILL.md 后跑 rsi 用例当评测：`keep-real-hedges`、`comma-subject-switch`、`sentence-openers-relation`、`no-label-colon-prose`、`term-transliteration`、`no-slop-announcement`、`keep-author-voice-social`、`social-post-drop-details`。后两项在线上配置也会抖动，各复跑一次再下结论。
 - `check` 的密度项越过 P90／P10 后还要过长度统计检验：计数型 17 项走负二项（`NB2`），离散分母比例型 3 项（裸换主语、泛泛段%）走精确对数递推 Beta-Binomial（`BB`），结论行附同长度人写博客的偏离项数参照。语料或指标变了，重跑 `MISC/deslop-lingstats-20261229/round2_stats_calibration.py` 与 `round4_recalib_devref.py` 更新 `NB2`、`BB` 与 `DEV_REF`（data.md“阈值的统计口径”）。
-- 规则写完，用规则检查自己的例句，再对 `scripts/` 下每个脚本跑 `--selftest`；改阈值前重跑 `skill-distill-2026-11-13/scripts/logic/calibrate.py`。
+- 规则写完，用规则检查自己的例句，再对 `scripts/` 下每个脚本跑 `--selftest`；改阈值前重跑作者本地的校准脚本（未公开）。
 - 同一类问题被纠正两次以上，先查是哪份模板或哪条技能规则在生产它。
 - 英文词表日期 2026-11-13，每六个月用新样本复查。
-- 来源：规则 1–11 的测量结论蒸馏自 lieflat-less-ai-tone（MIT）；规则 12–16、英文规则、体裁表、句式标准和两个脚本是自有内容；历史纠正在 Obsidian `工作流心得/附件/2026-11-13-技能蒸馏/history.md`。
+- 来源：规则 1–11 的测量结论蒸馏自 lieflat-less-ai-tone（MIT，许可证与出处见 [THIRD_PARTY.md](THIRD_PARTY.md)）；规则 12–16、英文规则、体裁表、句式标准和两个脚本是自有内容。
