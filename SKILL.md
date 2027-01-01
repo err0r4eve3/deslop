@@ -193,7 +193,7 @@ python3 $D check <文件> --genre blog                               # 复查
 
 - 新的纠正先记进对应文件的纠正记录，出现两次再升为规则。
 - 改 SKILL.md 后跑 rsi 用例当评测：`keep-real-hedges`、`comma-subject-switch`、`sentence-openers-relation`、`no-label-colon-prose`、`term-transliteration`、`no-slop-announcement`、`keep-author-voice-social`、`social-post-drop-details`。后两项在线上配置也会抖动，各复跑一次再下结论。
-- `check` 的密度项越过 P90／P10 后还要过长度统计检验：计数型 17 项走负二项（`NB2`），离散分母比例型 3 项（裸换主语、泛泛段%）走精确对数递推 Beta-Binomial（`BB`），结论行附同长度人写博客的偏离项数参照。语料或指标变了，重跑 `MISC/deslop-lingstats-20261229/round2_stats_calibration.py` 与 `round4_recalib_devref.py` 更新 `NB2`、`BB` 与 `DEV_REF`（data.md“阈值的统计口径”）。
+- `check` 的密度项越过 P90／P10 后还要过长度统计检验：计数型 17 项走负二项（`NB2`），离散分母比例型 3 项（裸换主语、泛泛段%）走精确对数递推 Beta-Binomial（`BB`），结论行附同长度人写博客的偏离项数参照。语料或指标变了，重跑 作者本地研究目录（未公开） 与 `round4_recalib_devref.py` 更新 `NB2`、`BB` 与 `DEV_REF`（data.md“阈值的统计口径”）。
 - 规则写完，用规则检查自己的例句，再对 `scripts/` 下每个脚本跑 `--selftest`；改阈值前重跑作者本地的校准脚本（未公开）。
 - 同一类问题被纠正两次以上，先查是哪份模板或哪条技能规则在生产它。
 - 英文词表日期 2026-11-13，每六个月用新样本复查。
